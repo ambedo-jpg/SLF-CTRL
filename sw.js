@@ -1,5 +1,5 @@
-// Service Worker — Sổ Tài Chính Gia Hưng (v2.0.2)
-const CACHE_NAME = 'gia-hung-vault-v2.0.2';
+// Service Worker — Sổ Tài Chính Gia Hưng (v2.1.1)
+const CACHE_NAME = 'gia-hung-vault-v2.1.1';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
