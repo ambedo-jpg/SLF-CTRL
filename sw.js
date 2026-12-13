@@ -1,6 +1,6 @@
-// Service Worker — Sổ Tài Chính Gia Hưng (v2.1.1)
-const CACHE_NAME = 'gia-hung-vault-v2.1.1';
-const ASSETS = ['./', './index.html', './manifest.json'];
+// Service Worker — Ambedo Personal Vault (v2.2.0)
+const CACHE_NAME = 'ambedo-vault-v2.2.0';
+const ASSETS = ['./', './index.html', './manifest.json', './logo-orange.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));
@@ -8,7 +8,11 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))));
+  e.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+    )
+  );
   self.clients.claim();
 });
 
