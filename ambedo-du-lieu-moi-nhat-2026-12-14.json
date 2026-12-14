@@ -1,0 +1,567 @@
+{
+    "owner":  "Gia Hưng",
+    "wallets":  [
+                    {
+                        "id":  "bank",
+                        "name":  "Ngân hàng",
+                        "initialBalance":  1484206,
+                        "color":  "#059669"
+                    },
+                    {
+                        "id":  "momo",
+                        "name":  "Ví điện tử MoMo",
+                        "initialBalance":  450000,
+                        "color":  "#DB2777"
+                    },
+                    {
+                        "id":  "cash",
+                        "name":  "Tiền mặt",
+                        "initialBalance":  250000,
+                        "color":  "#D97706"
+                    }
+                ],
+    "transfers":  [
+
+                  ],
+    "monthlyBudgets":  {
+                           "2026-12":  3000000
+                       },
+    "rates":  {
+                  "school":  50000,
+                  "club":  200000,
+                  "sub":  80000,
+                  "ta":  25000
+              },
+    "monthlyExtras":  {
+                          "2026-11":  {
+                                          "otherPay":  0,
+                                          "subHours":  3,
+                                          "taHours":  22,
+                                          "note":  ""
+                                      },
+                          "2026-12":  {
+                                          "otherPay":  0,
+                                          "subHours":  0,
+                                          "taHours":  0,
+                                          "note":  "8/12 nhờ Phương Vy làm dùm"
+                                      }
+                      },
+    "timesheet":  {
+                      "2026-11-02":  6,
+                      "2026-11-03":  3,
+                      "2026-11-05":  3,
+                      "2026-11-07":  1,
+                      "2026-11-09":  6,
+                      "2026-11-10":  3,
+                      "2026-11-12":  3,
+                      "2026-11-14":  1,
+                      "2026-11-16":  6,
+                      "2026-11-17":  3,
+                      "2026-11-19":  3,
+                      "2026-11-21":  0,
+                      "2026-11-23":  3,
+                      "2026-11-24":  0,
+                      "2026-11-26":  3,
+                      "2026-11-27":  3,
+                      "2026-11-28":  1,
+                      "2026-11-30":  3,
+                      "2026-12-01":  3,
+                      "2026-12-03":  3,
+                      "2026-12-04":  3,
+                      "2026-12-05":  1,
+                      "2026-12-07":  3,
+                      "2026-12-08":  3,
+                      "2026-12-09":  2,
+                      "2026-12-10":  3,
+                      "2026-12-11":  3,
+                      "2026-12-12":  1,
+                      "2026-12-14":  0,
+                      "2026-12-15":  0,
+                      "2026-12-16":  0,
+                      "2026-12-17":  0,
+                      "2026-12-18":  0,
+                      "2026-12-19":  0,
+                      "2026-12-21":  0,
+                      "2026-12-22":  0,
+                      "2026-12-23":  0,
+                      "2026-12-24":  0,
+                      "2026-12-25":  0,
+                      "2026-12-26":  0,
+                      "2026-12-28":  0,
+                      "2026-12-29":  0,
+                      "2026-12-30":  0,
+                      "2026-12-31":  0
+                  },
+    "transactions":  [
+                         {
+                             "id":  "tx-1797214778519",
+                             "date":  "2026-12-12",
+                             "type":  "in",
+                             "amount":  150000,
+                             "note":  "út cho",
+                             "category":  "Lương \u0026 Công việc",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-1797214761269",
+                             "date":  "2026-12-12",
+                             "type":  "out",
+                             "amount":  300000,
+                             "note":  "shoppee",
+                             "category":  "Khác",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-1797179760183",
+                             "date":  "2026-12-12",
+                             "type":  "out",
+                             "amount":  100000,
+                             "note":  "sách",
+                             "category":  "Khác",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-1797179715340",
+                             "date":  "2026-12-12",
+                             "type":  "in",
+                             "amount":  500000,
+                             "note":  "ba cho",
+                             "category":  "Gia đình hỗ trợ",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-1797131040686",
+                             "date":  "2026-12-12",
+                             "type":  "out",
+                             "amount":  55000,
+                             "note":  "ăn uống",
+                             "category":  "Ăn uống",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-1797130996462",
+                             "date":  "2026-12-12",
+                             "type":  "in",
+                             "amount":  100000,
+                             "note":  "mẹ cho",
+                             "category":  "Gia đình hỗ trợ",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-1",
+                             "date":  "2026-12-11",
+                             "type":  "out",
+                             "amount":  30000,
+                             "note":  "tiền ăn + mobi",
+                             "category":  "Ăn uống",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-2",
+                             "date":  "2026-12-11",
+                             "type":  "in",
+                             "amount":  50000,
+                             "note":  "mẹ cho",
+                             "category":  "Gia đình hỗ trợ",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-3",
+                             "date":  "2026-12-11",
+                             "type":  "out",
+                             "amount":  30000,
+                             "note":  "xôi",
+                             "category":  "Ăn uống",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-4",
+                             "date":  "2026-12-11",
+                             "type":  "out",
+                             "amount":  30000,
+                             "note":  "nước",
+                             "category":  "Đồ uống \u0026 Cafe",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-5",
+                             "date":  "2026-12-11",
+                             "type":  "out",
+                             "amount":  75000,
+                             "note":  "cơm cháy",
+                             "category":  "Ăn uống",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-6",
+                             "date":  "2026-12-10",
+                             "type":  "in",
+                             "amount":  3000000,
+                             "note":  "lương tháng 12",
+                             "category":  "Lương \u0026 Công việc",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-7",
+                             "date":  "2026-12-10",
+                             "type":  "out",
+                             "amount":  685000,
+                             "note":  "bhyt",
+                             "category":  "Sức khỏe \u0026 BHYT",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-8",
+                             "date":  "2026-12-10",
+                             "type":  "in",
+                             "amount":  1000000,
+                             "note":  "ba cho",
+                             "category":  "Gia đình hỗ trợ",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-9",
+                             "date":  "2026-12-10",
+                             "type":  "out",
+                             "amount":  20000,
+                             "note":  "nước dừa",
+                             "category":  "Đồ uống \u0026 Cafe",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-10",
+                             "date":  "2026-12-10",
+                             "type":  "in",
+                             "amount":  280000,
+                             "note":  "sub dùm c vy phạm",
+                             "category":  "Lương \u0026 Công việc",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-11",
+                             "date":  "2026-12-10",
+                             "type":  "out",
+                             "amount":  50000,
+                             "note":  "bánh tráng",
+                             "category":  "Ăn uống",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-12",
+                             "date":  "2026-12-09",
+                             "type":  "in",
+                             "amount":  100000,
+                             "note":  "mẹ cho",
+                             "category":  "Gia đình hỗ trợ",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-13",
+                             "date":  "2026-12-09",
+                             "type":  "out",
+                             "amount":  10000,
+                             "note":  "tiền nước mía",
+                             "category":  "Đồ uống \u0026 Cafe",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-14",
+                             "date":  "2026-12-09",
+                             "type":  "out",
+                             "amount":  80000,
+                             "note":  "tiền xăng",
+                             "category":  "Di chuyển \u0026 Xăng",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-15",
+                             "date":  "2026-12-09",
+                             "type":  "in",
+                             "amount":  756000,
+                             "note":  "tiền lương NĐ",
+                             "category":  "Lương \u0026 Công việc",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-16",
+                             "date":  "2026-12-09",
+                             "type":  "out",
+                             "amount":  56000,
+                             "note":  "tiền matcha",
+                             "category":  "Đồ uống \u0026 Cafe",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-17",
+                             "date":  "2026-12-08",
+                             "type":  "in",
+                             "amount":  200000,
+                             "note":  "Mẹ cho",
+                             "category":  "Gia đình hỗ trợ",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-18",
+                             "date":  "2026-12-08",
+                             "type":  "out",
+                             "amount":  37000,
+                             "note":  "Cafe",
+                             "category":  "Đồ uống \u0026 Cafe",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-19",
+                             "date":  "2026-12-08",
+                             "type":  "out",
+                             "amount":  160000,
+                             "note":  "PVy đi làm thế",
+                             "category":  "Trả bạn bè / Làm thế",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-20",
+                             "date":  "2026-12-08",
+                             "type":  "in",
+                             "amount":  32000,
+                             "note":  "Nam trả tiền nước",
+                             "category":  "Trả bạn bè / Làm thế",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-21",
+                             "date":  "2026-12-08",
+                             "type":  "out",
+                             "amount":  165556,
+                             "note":  "tiền youtube",
+                             "category":  "Dịch vụ số \u0026 Viễn thông",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-22",
+                             "date":  "2026-12-08",
+                             "type":  "out",
+                             "amount":  50000,
+                             "note":  "tiền ăn cơm sườn",
+                             "category":  "Ăn uống",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-23",
+                             "date":  "2026-12-07",
+                             "type":  "out",
+                             "amount":  136000,
+                             "note":  "Gemini",
+                             "category":  "Dịch vụ số \u0026 Viễn thông",
+                             "walletId":  "bank"
+                         },
+                         {
+                             "id":  "tx-24",
+                             "date":  "2026-12-07",
+                             "type":  "out",
+                             "amount":  54000,
+                             "note":  "cá viên chiên",
+                             "category":  "Ăn uống",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-25",
+                             "date":  "2026-12-05",
+                             "type":  "out",
+                             "amount":  145000,
+                             "note":  "Trả Vitun tiền ăn",
+                             "category":  "Trả bạn bè / Làm thế",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-26",
+                             "date":  "2026-12-05",
+                             "type":  "out",
+                             "amount":  92000,
+                             "note":  "Trả tbee tiền ăn",
+                             "category":  "Trả bạn bè / Làm thế",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-27",
+                             "date":  "2026-12-04",
+                             "type":  "out",
+                             "amount":  82000,
+                             "note":  "tiền ăn",
+                             "category":  "Ăn uống",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-28",
+                             "date":  "2026-12-04",
+                             "type":  "out",
+                             "amount":  119000,
+                             "note":  "tiền hoa",
+                             "category":  "Quà tặng \u0026 Hoa",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-29",
+                             "date":  "2026-12-04",
+                             "type":  "out",
+                             "amount":  30000,
+                             "note":  "trả tiền ăn Thịnh",
+                             "category":  "Trả bạn bè / Làm thế",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-30",
+                             "date":  "2026-12-04",
+                             "type":  "out",
+                             "amount":  10000,
+                             "note":  "tiền mobifone",
+                             "category":  "Dịch vụ số \u0026 Viễn thông",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-31",
+                             "date":  "2026-12-01",
+                             "type":  "out",
+                             "amount":  30000,
+                             "note":  "trả nước PVy",
+                             "category":  "Trả bạn bè / Làm thế",
+                             "walletId":  "momo"
+                         },
+                         {
+                             "id":  "tx-32",
+                             "date":  "2026-12-01",
+                             "type":  "out",
+                             "amount":  100000,
+                             "note":  "tiền bánh mochi",
+                             "category":  "Ăn uống",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-33",
+                             "date":  "2026-12-01",
+                             "type":  "out",
+                             "amount":  65000,
+                             "note":  "tiền hoa",
+                             "category":  "Quà tặng \u0026 Hoa",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-34",
+                             "date":  "2026-12-01",
+                             "type":  "in",
+                             "amount":  20000,
+                             "note":  "tiền hoa",
+                             "category":  "Quà tặng \u0026 Hoa",
+                             "walletId":  "cash"
+                         },
+                         {
+                             "id":  "tx-35",
+                             "date":  "2026-12-01",
+                             "type":  "out",
+                             "amount":  60000,
+                             "note":  "tiền ăn tối",
+                             "category":  "Ăn uống",
+                             "walletId":  "cash"
+                         }
+                     ],
+    "subscriptions":  [
+                          {
+                              "id":  "sub-1",
+                              "name":  "YouTube Premium",
+                              "amount":  165556,
+                              "dayOfMonth":  8,
+                              "category":  "Dịch vụ số \u0026 Viễn thông",
+                              "walletId":  "bank"
+                          },
+                          {
+                              "id":  "sub-2",
+                              "name":  "Gemini Advanced",
+                              "amount":  136000,
+                              "dayOfMonth":  7,
+                              "category":  "Dịch vụ số \u0026 Viễn thông",
+                              "walletId":  "bank"
+                          }
+                      ],
+    "debts":  [
+
+              ],
+    "goals":  [
+                  {
+                      "id":  "goal-1",
+                      "type":  "Mục tiêu",
+                      "category":  "Phát triển bản thân",
+                      "title":  "Học Ielts/TOEIC",
+                      "priority":  "Cao",
+                      "deadline":  "Cả năm 2027",
+                      "budget":  0,
+                      "saved":  0,
+                      "progress":  0,
+                      "status":  "Chưa bắt đầu",
+                      "completed":  false
+                  },
+                  {
+                      "id":  "goal-2",
+                      "type":  "Mục tiêu",
+                      "category":  "Phát triển bản thân",
+                      "title":  "Học thêm ngôn ngữ mới",
+                      "priority":  "Trung bình",
+                      "deadline":  "Cả năm 2027",
+                      "budget":  0,
+                      "saved":  0,
+                      "progress":  0,
+                      "status":  "Chưa bắt đầu",
+                      "completed":  false
+                  },
+                  {
+                      "id":  "goal-3",
+                      "type":  "Bucket List",
+                      "category":  "Du lịch",
+                      "title":  "Đi du lịch một mình",
+                      "priority":  "Trung bình",
+                      "deadline":  "Cả năm 2027",
+                      "budget":  0,
+                      "saved":  0,
+                      "progress":  0,
+                      "status":  "Chưa bắt đầu",
+                      "completed":  false
+                  },
+                  {
+                      "id":  "goal-1797070107461",
+                      "type":  "Mục tiêu",
+                      "category":  "Đồ muốn mua",
+                      "title":  "Mua điện thoại",
+                      "priority":  "Cao",
+                      "deadline":  "Cả năm 2027",
+                      "budget":  20000000,
+                      "saved":  0,
+                      "progress":  0,
+                      "status":  "Đang thực hiện",
+                      "completed":  false
+                  },
+                  {
+                      "id":  "goal-1797070136021",
+                      "type":  "Mục tiêu",
+                      "category":  "Đồ muốn mua",
+                      "title":  "Mua máy ảnh",
+                      "priority":  "Trung bình",
+                      "deadline":  "Cả năm 2027",
+                      "budget":  15000000,
+                      "saved":  0,
+                      "progress":  0,
+                      "status":  "Chưa bắt đầu",
+                      "completed":  false
+                  },
+                  {
+                      "id":  "goal-1797072213342",
+                      "type":  "Mục tiêu",
+                      "category":  "Đồ muốn mua",
+                      "title":  "Ghita",
+                      "priority":  "Trung bình",
+                      "deadline":  "Cả năm 2027",
+                      "budget":  1000000,
+                      "saved":  0,
+                      "progress":  0,
+                      "status":  "Chưa bắt đầu",
+                      "completed":  false
+                  }
+              ]
+}
