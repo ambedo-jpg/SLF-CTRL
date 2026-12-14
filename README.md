@@ -1,5 +1,6 @@
-# Ambedo
+﻿# Ambedo v3
 
-Personal finance & goal vault web app on GitHub Pages with AES-256-GCM PIN login protection.
+Ứng dụng cá nhân tối giản: Chi tiêu, Chấm công, Mục tiêu, Gym, Tiếng Tây Ban Nha, TOEIC. Không PIN, dữ liệu lưu cục bộ (localStorage).
 
-- Live site: https://ambedo-jpg.github.io/SLF-CTRL/
+Mở `index.html` trực tiếp hoặc deploy GitHub Pages. Live: https://ambedo-jpg.github.io/SLF-CTRL/
+
