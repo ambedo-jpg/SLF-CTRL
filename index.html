@@ -7,19 +7,29 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icons/logo-orange.svg">
 <meta name="theme-color" content="#EA580C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
 <div id="app">
   <aside id="side">
-    <div class="brand"><img src="assets/icons/logo-orange.svg" alt="">Ambedo</div>
+    <div class="brand"><img src="assets/icons/logo-orange.svg" alt=""><span>Ambedo</span></div>
     <div class="items-wrap"></div>
   </aside>
+  <div id="side-backdrop"></div>
   <main id="main">
     <header class="top">
-      <div class="row"><button class="btn" id="menu">☰</button>
-        <div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div></div>
-      <div class="row"><button class="btn s" id="palette-btn" title="Ctrl/Cmd + K">⌘K</button><button class="btn s" id="theme">◐</button></div>
+      <div class="top-left">
+        <button class="btn icon-btn" id="menu" aria-label="Menu">☰</button>
+        <div class="top-titles"><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+      </div>
+      <div class="top-actions">
+        <button class="btn s" id="lang-btn" title="VI / EN">VI</button>
+        <button class="btn s" id="theme" title="Theme">◐</button>
+        <button class="btn s" id="palette-btn" title="Ctrl/Cmd + K">⌘K</button>
+      </div>
     </header>
     <div id="view"></div>
   </main>
@@ -27,6 +37,7 @@
 <nav id="bottom"></nav>
 <div id="toast"></div>
 
+<script src="src/core/i18n.js"></script>
 <script src="src/core/store.js"></script>
 <script src="src/core/ui.js"></script>
 <script src="src/data/spanish.js"></script>

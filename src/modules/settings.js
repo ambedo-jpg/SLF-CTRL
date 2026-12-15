@@ -1,22 +1,160 @@
 (function (A) {
-  const U = A.util, S = () => A.state, E = U.esc;
+  const U = A.util, S = () => A.state, E = U.esc, T = A.t;
+
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    const loc = A.lang() === 'en' ? 'en-US' : 'vi-VN';
+    return d.toLocaleString(loc, { hour12: false });
+  }
+  function reasonLabel(r) {
+    const map = {
+      auto: 'set_backup_auto', manual: 'set_backup_manual', update: 'set_backup_update',
+      pre_import: 'set_backup_pre_import', pre_reset: 'set_backup_pre_reset', pre_restore: 'set_backup_pre_restore'
+    };
+    return T(map[r] || 'set_backup_auto');
+  }
+
   A.mods.settings = {
-    id: 'settings', group: 'sys', order: 90, icon: '⚙️', label: 'Cài đặt & Dữ liệu', short: 'Cài đặt', keys: 'backup export import',
-    subtitle: 'Dữ liệu lưu cục bộ trên thiết bị này · không cần PIN',
+    id: 'settings', group: 'sys', order: 90, icon: '⚙️', label: 'Cài đặt', short: 'Cài đặt',
+    subKey: 'sub_settings', keys: 'backup export import theme language tab settings',
     render() {
       const s = S();
-      return `<div class="card"><h2>Hồ sơ</h2><div class="row"><label>Tên <input value="${E(s.owner)}" data-chg="owner"></label><label>Giao diện <select data-chg="theme">${['auto', 'light', 'dark'].map(t => `<option ${s.theme === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div></div>
-      <div class="card"><h2>Sao lưu</h2><p class="sub">Dữ liệu chỉ nằm trong trình duyệt. Hãy xuất file sao lưu định kỳ (nhất là trước khi xóa lịch sử trình trình duyệt).</p>
-      <div class="row"><button class="btn p" data-act="export">Xuất JSON</button><label class="btn">Nhập JSON <input type="file" accept=".json" data-chg="import" style="display:none"></label></div></div>
-      <div class="card"><h2>Dữ liệu cũ (Ambedo v2)</h2><p class="sub">Nếu bản cũ chưa đặt PIN, dữ liệu tự động được nạp lần đầu. Nếu đã đặt PIN, hãy mở bản cũ trên trang đang chạy, mở khóa, xuất JSON rồi nhập vào đây.</p></div>
-      <div class="card"><h2>Vùng nguy hiểm</h2><button class="btn" style="color:var(--bad)" data-act="reset">Xóa toàn bộ dữ liệu</button></div>`;
+      const mods = Object.values(A.mods).sort((a, b) => a.order - b.order);
+      const backups = A.backups ? A.backups.list() : [];
+
+      const themeGrid = A.THEMES.map(th => `
+        <button class="swatch ${s.theme === th.id ? 'on' : ''}" data-act="settheme" data-v="${th.id}">
+          <span class="dots">${th.preview.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+          <span>${E(th.name)}</span>
+        </button>`).join('');
+
+      const tabRows = mods.map(m => {
+        const custom = (s.tabMeta && s.tabMeta[m.id]) || {};
+        const ti = A.tabInfo(m);
+        const hasCustom = !!(custom.icon || custom.label);
+        return `<tr>
+          <td style="width:76px"><input value="${E(custom.icon || '')}" placeholder="${E(m.icon)}" data-chg="tabicon" data-id="${m.id}" style="width:64px;text-align:center"></td>
+          <td><input value="${E(custom.label || '')}" placeholder="${E(ti.label)}" data-chg="tablabel" data-id="${m.id}" style="width:100%"></td>
+          <td style="width:44px;text-align:right">${hasCustom ? `<button class="btn s" data-act="tabreset" data-id="${m.id}" title="${E(T('reset'))}">↺</button>` : ''}</td>
+        </tr>`;
+      }).join('');
+
+      const bkRows = backups.map((b, idx) => `
+        <tr>
+          <td>
+            <b>#${idx + 1} · v${E(b.version)}</b>
+            <div class="sub">${E(reasonLabel(b.reason))} · ${E(fmtTime(b.ts))} · ${(b.size / 1024).toFixed(1)} KB</div>
+          </td>
+          <td style="text-align:right;white-space:nowrap">
+            <button class="btn s" data-act="bkdl" data-id="${b.id}">${E(T('download'))}</button>
+            <button class="btn s" data-act="bkres" data-id="${b.id}">${E(T('restore'))}</button>
+          </td>
+        </tr>`).join('');
+
+      return `
+      <div class="card">
+        <h2>${E(T('set_profile'))}</h2>
+        <div class="form-row">
+          <label class="field grow">${E(T('set_owner'))}<input value="${E(s.owner)}" data-chg="owner"></label>
+          <label class="field">${E(T('set_lang'))}
+            <select data-chg="lang">
+              <option value="vi" ${s.lang !== 'en' ? 'selected' : ''}>Tiếng Việt</option>
+              <option value="en" ${s.lang === 'en' ? 'selected' : ''}>English</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>${E(T('set_themes'))}</h2>
+        <div class="swatches" style="margin-bottom:14px">${themeGrid}</div>
+        <div class="row">
+          <span class="sub">${E(T('set_accent'))}:</span>
+          <input type="color" value="${E(s.accent || '#ea580c')}" data-chg="accent">
+          ${s.accent ? `<button class="btn s" data-act="resetaccent">${E(T('set_accent_auto'))}</button>` : `<span class="sub">${E(T('set_accent_auto'))}</span>`}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>${E(T('set_tabs'))}</h2>
+        <p class="sub" style="margin:0 0 10px">${E(T('set_tabs_desc'))}</p>
+        <div class="tbl-wrap">
+          <table>
+            <tr><th>${E(T('set_tab_icon'))}</th><th>${E(T('set_tab_name'))}</th><th></th></tr>
+            ${tabRows}
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row sp" style="margin-bottom:8px">
+          <h2 style="margin:0">${E(T('set_backups'))}</h2>
+          <button class="btn s p" data-act="bknow">${E(T('set_backup_now'))}</button>
+        </div>
+        <p class="sub" style="margin:0 0 10px">${E(T('set_backups_desc'))}</p>
+        <div class="tbl-wrap">
+          <table>${bkRows || `<tr><td class="mute">${E(T('set_no_backups'))}</td></tr>`}</table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>${E(T('set_io'))}</h2>
+        <p class="sub" style="margin:0 0 10px">${E(T('set_io_desc'))}</p>
+        <div class="row">
+          <button class="btn p" data-act="export">${E(T('set_export'))}</button>
+          <label class="btn">${E(T('set_import'))}<input type="file" accept=".json" data-chg="import" style="display:none"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>${E(T('set_danger'))}</h2>
+        <button class="btn danger" data-act="reset">${E(T('set_reset_all'))}</button>
+      </div>`;
     },
     on: {
       owner: el => { S().owner = el.value; return 'save'; },
-      theme: el => { S().theme = el.value; },
-      export: () => { const b = new Blob([JSON.stringify(S(), null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'ambedo-backup-' + U.today() + '.json'; a.click(); return false; },
-      import: el => { const f = el.files[0]; if (!f) return false; f.text().then(t => { try { A.importJSON(t); A.toast('Đã nhập dữ liệu'); A.render(); } catch (e) { A.toast('File không hợp lệ'); } }); return false; },
-      reset: () => { if (!confirm('Xóa TOÀN BỘ dữ liệu? Không thể hoàn tác.')) return false; A.reset(); A.state.tab = 'settings'; }
+      lang: el => { S().lang = el.value; A.toast(T('lang_changed')); },
+      settheme: el => { S().theme = el.dataset.v; },
+      accent: el => { S().accent = el.value; },
+      resetaccent: () => { S().accent = ''; },
+      tabicon: el => {
+        const id = el.dataset.id, v = el.value.trim();
+        S().tabMeta[id] = Object.assign({}, S().tabMeta[id], { icon: v });
+        if (!S().tabMeta[id].icon && !S().tabMeta[id].label) delete S().tabMeta[id];
+      },
+      tablabel: el => {
+        const id = el.dataset.id, v = el.value.trim();
+        S().tabMeta[id] = Object.assign({}, S().tabMeta[id], { label: v });
+        if (!S().tabMeta[id].icon && !S().tabMeta[id].label) delete S().tabMeta[id];
+      },
+      tabreset: el => { delete S().tabMeta[el.dataset.id]; },
+      bknow: () => { A.backups.push('manual'); A.toast(T('set_snapshot_ok')); A.render(); return false; },
+      bkdl: el => { A.backups.download(el.dataset.id); return false; },
+      bkres: el => {
+        if (!confirm(T('set_restore_confirm'))) return false;
+        if (A.backups.restore(el.dataset.id)) { A.toast(T('set_restored')); A.render(); }
+        return false;
+      },
+      export: () => {
+        const b = new Blob([JSON.stringify(S(), null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = `ambedo-v${A.APP_VERSION}-${U.today()}.json`;
+        a.click();
+        return false;
+      },
+      import: el => {
+        const f = el.files[0]; if (!f) return false;
+        f.text().then(t => {
+          try { A.importJSON(t); A.toast(T('set_imported')); A.render(); }
+          catch (e) { A.toast(T('set_invalid')); }
+        });
+        return false;
+      },
+      reset: () => {
+        if (!confirm(T('set_reset_confirm'))) return false;
+        A.reset(); A.state.tab = 'settings'; A.render(); return false;
+      }
     }
   };
 })(window.A);

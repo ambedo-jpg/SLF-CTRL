@@ -1,15 +1,22 @@
-// Store: state + localStorage + migration từ bản cũ (v2.x). Không còn PIN.
+// Store: state + localStorage + migration + rolling 3-version JSON backups.
 window.A = window.A || { mods: {}, util: {} };
 (function (A) {
+  const APP_VERSION = '3.1.0';
   const KEY = 'ambedo_v3';
+  const BACKUP_KEY = 'ambedo_backups_v3';
   const OLD_KEYS = ['gh_vault_pro_plain_v2'];
+  const MAX_BACKUPS = 3;
+
   const pad = n => String(n).padStart(2, '0');
   const ds = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => ds(new Date());
+  A.APP_VERSION = APP_VERSION;
 
   function defaults() {
     return {
-      v: 3, owner: 'Gia Hưng', theme: 'auto', tab: 'home', month: today().slice(0, 7),
+      v: 3, appVersion: APP_VERSION, owner: 'Gia Hưng',
+      lang: 'vi', theme: 'light', accent: '', tabMeta: {},
+      tab: 'home', month: today().slice(0, 7),
       wallets: [
         { id: 'bank', name: 'Ngân hàng', initialBalance: 0 },
         { id: 'momo', name: 'MoMo', initialBalance: 0 },
@@ -18,7 +25,12 @@ window.A = window.A || { mods: {}, util: {} };
       transactions: [], monthlyBudgets: {}, subscriptions: [], debts: [], transfers: [],
       rates: { school: 50000, club: 200000, sub: 80000, ta: 25000 },
       monthlyExtras: {}, timesheet: {}, goals: [],
-      gym: { plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' }, logs: {}, body: [], goal: 3 },
+      gym: {
+        plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
+        logs: {}, body: [], goal: 3,
+        customTypes: [], templates: {},
+        stepTarget: 8000, waterTarget: 2500, daily: {}
+      },
       es: { cards: {}, done: {}, daily: 10, streak: 0, last: '', xp: 0, history: {} },
       toeic: { cards: {}, target: 600, examDate: '', scores: [], errors: [], daily: 10, last: '', streak: 0, history: {}, qdone: {} },
       pins: []
@@ -28,10 +40,80 @@ window.A = window.A || { mods: {}, util: {} };
   function merge(base, raw) {
     const m = Object.assign({}, base, raw);
     ['gym', 'es', 'toeic', 'rates'].forEach(k => m[k] = Object.assign({}, base[k], (raw && raw[k]) || {}));
+    if (!m.gym.plan) m.gym.plan = base.gym.plan;
+    if (!m.gym.daily) m.gym.daily = {};
+    if (!m.gym.customTypes) m.gym.customTypes = [];
+    if (!m.gym.templates) m.gym.templates = {};
+    if (!m.tabMeta || typeof m.tabMeta !== 'object') m.tabMeta = {};
+    m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;
     return m;
   }
 
+  // Rolling 3-version JSON backups stored separately in localStorage
+  function readBackups() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(BACKUP_KEY));
+      return Array.isArray(arr) ? arr.slice(0, MAX_BACKUPS) : [];
+    } catch (e) { return []; }
+  }
+  function writeBackups(list) {
+    try { localStorage.setItem(BACKUP_KEY, JSON.stringify(list.slice(0, MAX_BACKUPS))); } catch (e) {}
+  }
+  function dataSignature(obj) {
+    if (!obj) return '';
+    const copy = Object.assign({}, obj);
+    delete copy.tab; delete copy.month;
+    return JSON.stringify(copy);
+  }
+  function pushBackup(obj, reason, verOverride) {
+    if (!obj) return;
+    const json = JSON.stringify(obj, null, 2);
+    const list = readBackups();
+    const now = Date.now();
+    const ver = verOverride || obj.appVersion || APP_VERSION;
+    // Coalesce rapid auto-saves within 60s so 3 slots cover distinct updates
+    if (reason === 'auto' && list.length && list[0].reason === 'auto' && list[0].version === ver && (now - list[0].ts) < 60000) {
+      list[0].ts = now;
+      list[0].data = json;
+      list[0].size = json.length;
+    } else {
+      list.unshift({
+        id: 'bk_' + now.toString(36) + Math.random().toString(36).slice(2, 5),
+        version: ver, ts: now, reason: reason || 'auto', size: json.length, data: json
+      });
+    }
+    writeBackups(list.slice(0, MAX_BACKUPS));
+  }
+
+  A.backups = {
+    list: readBackups,
+    push: (reason) => pushBackup(A.state, reason || 'manual', APP_VERSION),
+    download: (id) => {
+      const item = readBackups().find(x => x.id === id);
+      if (!item) return;
+      const d = new Date(item.ts);
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+      const b = new Blob([item.data], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = `ambedo-v${item.version}-${stamp}.json`;
+      a.click();
+    },
+    restore: (id) => {
+      const item = readBackups().find(x => x.id === id);
+      if (!item) return false;
+      pushBackup(A.state, 'pre_restore', APP_VERSION);
+      const parsed = JSON.parse(item.data);
+      A.state = merge(defaults(), parsed);
+      A.state.tab = 'settings';
+      lastSig = dataSignature(A.state);
+      try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) {}
+      return true;
+    }
+  };
+
+  let lastSig = '';
   function load() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -41,13 +123,43 @@ window.A = window.A || { mods: {}, util: {} };
       }
       if (raw) { raw.tab = 'home'; raw.month = today().slice(0, 7); }
     }
-    return merge(defaults(), raw);
+    if (raw && raw.appVersion !== APP_VERSION) {
+      pushBackup(raw, 'update', raw.appVersion || '3.0.0');
+    }
+    const merged = merge(defaults(), raw);
+    lastSig = dataSignature(merged);
+    // Ensure at least one initial snapshot exists if user already has data
+    if (raw && !readBackups().length) {
+      pushBackup(merged, 'auto', APP_VERSION);
+    }
+    return merged;
   }
 
   A.state = load();
-  A.save = () => { try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) { A.toast('Không lưu được dữ liệu'); } };
-  A.reset = () => { A.state = merge(defaults(), null); A.save(); };
-  A.importJSON = txt => { const o = JSON.parse(txt); A.state = merge(defaults(), o); A.state.tab = 'settings'; A.save(); };
+  A.save = (reason) => {
+    try {
+      const sig = dataSignature(A.state);
+      localStorage.setItem(KEY, JSON.stringify(A.state));
+      if (sig !== lastSig) {
+        lastSig = sig;
+        pushBackup(A.state, reason || 'auto', APP_VERSION);
+      }
+    } catch (e) { A.toast(A.t ? A.t('save_err') : 'Không lưu được dữ liệu'); }
+  };
+  A.reset = () => {
+    pushBackup(A.state, 'pre_reset', APP_VERSION);
+    A.state = merge(defaults(), null);
+    lastSig = dataSignature(A.state);
+    try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) {}
+  };
+  A.importJSON = txt => {
+    const o = JSON.parse(txt);
+    pushBackup(A.state, 'pre_import', APP_VERSION);
+    A.state = merge(defaults(), o);
+    A.state.tab = 'settings';
+    lastSig = dataSignature(A.state);
+    try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) {}
+  };
 
   const U = A.util;
   U.pad = pad; U.ds = ds; U.today = today;
@@ -56,9 +168,8 @@ window.A = window.A || { mods: {}, util: {} };
   U.vnd = n => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + 'đ';
   U.addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return ds(d); };
   U.monthShift = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
-  U.monthLabel = ym => { const [y, m] = ym.split('-'); return `Tháng ${Number(m)}/${y}`; };
+  U.monthLabel = ym => { const [y, m] = ym.split('-'); return A.t ? A.t('month_lbl', Number(m), y) : `Tháng ${Number(m)}/${y}`; };
   U.dow = s => new Date(s + 'T00:00:00').getDay();
-  // lưới lịch 7 cột, bắt đầu từ Thứ 2
   U.monthGrid = ym => {
     const [y, m] = ym.split('-').map(Number);
     const first = new Date(y, m - 1, 1);
@@ -74,13 +185,13 @@ window.A = window.A || { mods: {}, util: {} };
   U.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   U.speak = (text, lang) => {
     try {
-      if (!window.speechSynthesis) return A.toast('Trình duyệt không hỗ trợ đọc');
+      if (!window.speechSynthesis) return A.toast(A.t('no_speech'));
       const u = new SpeechSynthesisUtterance(text); u.lang = lang || 'es-ES'; u.rate = 0.85;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     } catch (e) {}
   };
 
-  // SM-2 rút gọn. q: 0 quên / 3 khó / 4 tốt / 5 dễ
+  // SM-2 rút gọn
   U.srsReview = (store, id, q) => {
     const c = store[id] || { ef: 2.5, n: 0, iv: 0, due: today(), seen: 0 };
     c.seen++;
@@ -97,7 +208,7 @@ window.A = window.A || { mods: {}, util: {} };
     ids.forEach(id => { const c = store[id]; if (!c) fresh.push(id); else if (c.due <= t) due.push(id); });
     return due.concat(fresh.slice(0, limitNew));
   };
-  U.bump = (key, xp) => { // streak học mỗi ngày
+  U.bump = (key, xp) => {
     const s = A.state[key]; const t = today();
     s.history[t] = (s.history[t] || 0) + (xp || 1);
     if (s.last !== t) { s.streak = s.last === U.addDays(t, -1) ? s.streak + 1 : 1; s.last = t; }

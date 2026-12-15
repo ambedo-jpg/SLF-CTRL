@@ -1,40 +1,87 @@
-// UI shell: sidebar theo thư mục, router, event delegation, command palette (Ctrl/Cmd+K)
+// UI shell: sidebar, router, theme engine, custom tabs, i18n toggle, command palette (Ctrl/Cmd+K)
 (function (A) {
-  const U = A.util, $ = s => document.querySelector(s);
+  const U = A.util, $ = s => document.querySelector(s), E = U.esc;
   const GROUPS = [
-    { id: 'main', label: 'Tổng quan' },
-    { id: 'money', label: 'Tài chính' },
-    { id: 'work', label: 'Công việc' },
-    { id: 'health', label: 'Sức khỏe' },
-    { id: 'learn', label: 'Học tập' },
-    { id: 'sys', label: 'Hệ thống' }
+    { id: 'main', key: 'grp_main' },
+    { id: 'money', key: 'grp_money' },
+    { id: 'work', key: 'grp_work' },
+    { id: 'health', key: 'grp_health' },
+    { id: 'learn', key: 'grp_learn' },
+    { id: 'sys', key: 'grp_sys' }
+  ];
+  A.THEMES = [
+    { id: 'auto', name: 'Auto', preview: ['#fafafa', '#111113', '#ea580c'] },
+    { id: 'light', name: 'Paper', preview: ['#fafafa', '#ffffff', '#ea580c'] },
+    { id: 'sand', name: 'Sand', preview: ['#f6f3ec', '#fffdf8', '#c2410c'] },
+    { id: 'mint', name: 'Mint', preview: ['#f2f7f4', '#ffffff', '#059669'] },
+    { id: 'rose', name: 'Rose', preview: ['#fdf4f5', '#ffffff', '#e11d48'] },
+    { id: 'mono', name: 'Mono', preview: ['#f5f5f5', '#ffffff', '#18181b'] },
+    { id: 'dark', name: 'Obsidian', preview: ['#0a0a0c', '#141417', '#fb923c'] },
+    { id: 'midnight', name: 'Midnight', preview: ['#0b1120', '#111a2e', '#38bdf8'] },
+    { id: 'forest', name: 'Forest', preview: ['#0b1510', '#122119', '#34d399'] },
+    { id: 'sunset', name: 'Espresso', preview: ['#14100e', '#1e1815', '#f97316'] }
   ];
   A.groups = GROUPS;
   A.closedGroups = {};
-  A.toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(A._tt); A._tt = setTimeout(() => t.classList.remove('show'), 1800); };
+  A.toast = msg => { const t = $('#toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(A._tt); A._tt = setTimeout(() => t.classList.remove('show'), 2000); };
   A.go = id => { A.state.tab = id; A.save(); A.render(); window.scrollTo(0, 0); };
   const mod = () => A.mods[A.state.tab] || A.mods.home;
   const list = () => Object.values(A.mods).sort((a, b) => a.order - b.order);
 
+  A.tabInfo = m => {
+    const custom = (A.state.tabMeta && A.state.tabMeta[m.id]) || {};
+    const defLabel = A.t('tab_' + m.id);
+    const defShort = A.t('tab_' + m.id + '_s');
+    const label = (custom.label && custom.label.trim()) || (defLabel !== 'tab_' + m.id ? defLabel : m.label);
+    const short = (custom.label && custom.label.trim()) || (defShort !== 'tab_' + m.id + '_s' ? defShort : (m.short || label));
+    const icon = (custom.icon && custom.icon.trim()) || m.icon;
+    return { icon, label, short };
+  };
+
   function applyTheme() {
-    const t = A.state.theme;
-    const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.classList.toggle('dark', dark);
+    const t = A.state.theme || 'light';
+    const resolved = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+    const root = document.documentElement;
+    root.dataset.theme = resolved;
+    root.classList.toggle('dark', ['dark', 'midnight', 'forest', 'sunset'].includes(resolved));
+    root.lang = A.lang();
+    if (A.state.accent) {
+      root.style.setProperty('--acc', A.state.accent);
+      root.style.setProperty('--accbg', `color-mix(in srgb, ${A.state.accent} 14%, transparent)`);
+    } else {
+      root.style.removeProperty('--acc');
+      root.style.removeProperty('--accbg');
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      const acc = getComputedStyle(root).getPropertyValue('--acc').trim();
+      if (acc) meta.setAttribute('content', acc);
+    }
   }
   A.applyTheme = applyTheme;
 
   A.render = () => {
     applyTheme();
     const cur = mod();
+    const curInfo = A.tabInfo(cur);
     $('#side .items-wrap').innerHTML = GROUPS.map(g => {
       const items = list().filter(m => m.group === g.id);
       if (!items.length) return '';
-      return `<div class="grp ${A.closedGroups[g.id] ? 'closed' : ''}" data-grp="${g.id}"><span>${g.label}</span><span>${A.closedGroups[g.id] ? '+' : '–'}</span></div>
-      <div class="items">${items.map(m => `<button class="nav ${m.id === cur.id ? 'on' : ''}" data-go="${m.id}"><span>${m.icon}</span>${m.label}</button>`).join('')}</div>`;
+      return `<div class="grp ${A.closedGroups[g.id] ? 'closed' : ''}" data-grp="${g.id}"><span>${E(A.t(g.key))}</span><span>${A.closedGroups[g.id] ? '+' : '–'}</span></div>
+      <div class="items">${items.map(m => {
+        const ti = A.tabInfo(m);
+        return `<button class="nav ${m.id === cur.id ? 'on' : ''}" data-go="${m.id}"><span class="ico">${E(ti.icon)}</span><span class="lbl">${E(ti.label)}</span></button>`;
+      }).join('')}</div>`;
     }).join('');
-    $('#bottom').innerHTML = ['home', 'finance', 'gym', 'spanish', 'toeic'].filter(id => A.mods[id]).map(id => `<button class="${id === cur.id ? 'on' : ''}" data-go="${id}"><span>${A.mods[id].icon}</span>${A.mods[id].short || A.mods[id].label}</button>`).join('');
-    $('#title').textContent = cur.title || cur.label;
-    $('#subtitle').textContent = cur.subtitle || '';
+    $('#bottom').innerHTML = ['home', 'finance', 'gym', 'timesheet', 'settings'].filter(id => A.mods[id]).map(id => {
+      const ti = A.tabInfo(A.mods[id]);
+      return `<button class="${id === cur.id ? 'on' : ''}" data-go="${id}"><span>${E(ti.icon)}</span><b>${E(ti.short)}</b></button>`;
+    }).join('');
+    $('#title').textContent = curInfo.label;
+    const sub = typeof cur.subtitle === 'function' ? cur.subtitle() : (cur.subKey ? A.t(cur.subKey) : (cur.subtitle || ''));
+    $('#subtitle').textContent = sub;
+    const langBtn = $('#lang-btn');
+    if (langBtn) langBtn.textContent = A.lang().toUpperCase();
     $('#view').innerHTML = cur.render();
     if (cur.after) cur.after();
     $('#side').classList.remove('open');
@@ -47,7 +94,19 @@
     const go = e.target.closest('[data-go]');
     if (go) { closePalette(); return A.go(go.dataset.go); }
     if (e.target.closest('#menu')) return $('#side').classList.toggle('open');
-    if (e.target.closest('#theme')) { const o = ['auto', 'light', 'dark']; A.state.theme = o[(o.indexOf(A.state.theme) + 1) % 3]; A.save(); A.toast('Giao diện: ' + A.state.theme); return A.render(); }
+    if (e.target.closest('#side-backdrop')) return $('#side').classList.remove('open');
+    if (e.target.closest('#lang-btn')) {
+      A.state.lang = A.lang() === 'vi' ? 'en' : 'vi';
+      A.save(); A.toast(A.t('lang_changed')); return A.render();
+    }
+    if (e.target.closest('#theme')) {
+      const ids = A.THEMES.map(x => x.id);
+      const next = ids[(ids.indexOf(A.state.theme) + 1) % ids.length];
+      A.state.theme = next; A.save();
+      const th = A.THEMES.find(x => x.id === next);
+      A.toast(A.t('theme_changed', th ? th.name : next));
+      return A.render();
+    }
     if (e.target.closest('#palette-btn')) return openPalette();
     const a = e.target.closest('[data-act]');
     if (a) {
@@ -72,11 +131,19 @@
   function openPalette() {
     let d = $('#pal'); if (d) return d.querySelector('input').focus();
     d = document.createElement('div'); d.id = 'pal';
-    d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:flex;justify-content:center;padding-top:14vh';
-    d.innerHTML = `<div class="card" style="width:min(460px,92vw);height:fit-content"><input id="pal-in" style="width:100%" placeholder="Nhảy tới… (gym, tây ban nha, toeic, chi tiêu)"><div id="pal-list" style="margin-top:8px"></div></div>`;
+    d.innerHTML = `<div class="card pal-box"><input id="pal-in" placeholder="${E(A.t('palette_ph'))}"><div id="pal-list"></div></div>`;
     document.body.appendChild(d);
     const inp = d.querySelector('input'), box = d.querySelector('#pal-list');
-    const draw = () => { const q = inp.value.toLowerCase(); box.innerHTML = list().filter(m => (m.label + ' ' + (m.keys || '')).toLowerCase().includes(q)).map(m => `<button class="nav" data-go="${m.id}"><span>${m.icon}</span>${m.label}</button>`).join(''); };
+    const draw = () => {
+      const q = inp.value.toLowerCase();
+      box.innerHTML = list().filter(m => {
+        const ti = A.tabInfo(m);
+        return (ti.label + ' ' + m.id + ' ' + (m.keys || '')).toLowerCase().includes(q);
+      }).map(m => {
+        const ti = A.tabInfo(m);
+        return `<button class="nav" data-go="${m.id}"><span class="ico">${E(ti.icon)}</span><span class="lbl">${E(ti.label)}</span></button>`;
+      }).join('');
+    };
     inp.oninput = draw; draw(); inp.focus();
     inp.onkeydown = ev => { if (ev.key === 'Enter') { const f = box.querySelector('[data-go]'); if (f) { closePalette(); A.go(f.dataset.go); } } };
     d.onclick = ev => { if (ev.target === d) closePalette(); };
