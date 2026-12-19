@@ -306,7 +306,7 @@
         list.splice(i, 1);
         S().gym.templates[type] = list;
       },
-      toggle: () => { const l = lg(); l.done = !l.done; if (l.done) A.toast(T('gym_toast_done')); },
+      toggle: () => { const l = lg(); l.done = !l.done; if (l.done) { A.toast(T('gym_toast_done')); A.celebrate(); } },
       settype: el => { lg().type = el.value; },
       tpl: () => { const l = lg(); tplFor(l.type).forEach(n => { if (!l.exercises.some(e => e.name === n)) l.exercises.push({ name: n, sets: [] }); }); },
       addex: d => { lg().exercises.push({ name: d.name.trim(), sets: [] }); },

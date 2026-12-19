@@ -121,7 +121,35 @@ window.A = window.A || { mods: {}, util: {} };
       set_reset_confirm: 'Xóa TOÀN BỘ dữ liệu? Bản sao lưu hiện tại sẽ được giữ lại trong lịch sử 3 phiên bản.',
       set_restore_confirm: 'Khôi phục dữ liệu từ bản sao lưu này?',
       set_imported: 'Đã nhập dữ liệu', set_invalid: 'File không hợp lệ', set_restored: 'Đã khôi phục phiên bản',
-      set_snapshot_ok: 'Đã lưu snapshot mới'
+      set_snapshot_ok: 'Đã lưu snapshot mới',
+      set_backup_pre_sync: 'Trước khi tải từ cloud',
+      // Sync / account
+      set_sync: 'Tài khoản & Đồng bộ',
+      set_sync_desc: 'Đăng nhập bằng GitHub để dùng chung dữ liệu trên máy tính và điện thoại. Dữ liệu nằm trong một Gist bí mật của bạn, không qua server nào khác.',
+      set_sync_step1: 'Bước 1: Tạo token (chỉ cần tick quyền “gist”, Expiration chọn “No expiration” nếu muốn).',
+      set_sync_step2: 'Bước 2: Dán token vào ô dưới. Dùng cùng token đó trên điện thoại.',
+      sync_create_token: 'Tạo token trên GitHub ↗', sync_token_ph: 'ghp_…', sync_login: 'Đăng nhập',
+      sync_now: 'Đồng bộ ngay', sync_logout: 'Đăng xuất', sync_logout_wipe: 'Đăng xuất & xoá dữ liệu trên máy này',
+      sync_logout_confirm: 'Đăng xuất? Dữ liệu vẫn giữ trên máy này và trên cloud.',
+      sync_wipe_confirm: 'Đăng xuất và xoá dữ liệu trên MÁY NÀY? (Dữ liệu trên cloud vẫn còn.)',
+      sync_as: 'Đã đăng nhập: {0}',
+      sync_note_secret: 'Token được lưu trên thiết bị này. Gist bí mật không hiện công khai nhưng ai có link vẫn xem được, đừng chia sẻ link.',
+      sync_st_off: 'Chưa đăng nhập', sync_st_idle: 'Sẵn sàng', sync_st_pending: 'Chờ đồng bộ…', sync_st_syncing: 'Đang đồng bộ…',
+      sync_st_ok: 'Đã đồng bộ', sync_st_error: 'Lỗi đồng bộ', sync_st_offline: 'Ngoại tuyến',
+      sync_last: 'lần cuối {0}',
+      sync_err_401: 'Token sai hoặc đã hết hạn', sync_err_403: 'Token thiếu quyền gist hoặc bị giới hạn', sync_err_404: 'Không tìm thấy Gist (token thiếu quyền gist?)',
+      sync_err_empty: 'Hãy dán token', sync_pulled: 'Đã tải dữ liệu mới từ cloud',
+      sync_conflict: 'Trên cloud đã có dữ liệu (cập nhật {0}).\n\nOK = Dùng dữ liệu cloud cho máy này (dữ liệu hiện tại được sao lưu).\nHuỷ = Ghi đè cloud bằng dữ liệu máy này.',
+      sync_hello: 'Xin chào {0}! Đã bật đồng bộ',
+      // Home extras
+      home_hi_morning: 'Chào buổi sáng, {0}', home_hi_afternoon: 'Chào buổi chiều, {0}', home_hi_evening: 'Chào buổi tối, {0}',
+      home_steps: 'Bước', home_water: 'Nước', home_week: 'Gym tuần', home_streak_es: 'Chuỗi Español', home_streak_gym: 'Chuỗi gym',
+      home_spend7: 'Chi tiêu 7 ngày', home_activity: 'Hoạt động 16 tuần', home_less: 'Ít', home_more: 'Nhiều',
+      home_banner: 'Đăng nhập để đồng bộ dữ liệu giữa máy tính và điện thoại.', home_banner_btn: 'Đăng nhập', dismiss: 'Ẩn',
+      // Palette & shell
+      pal_nav: 'Chuyển trang', pal_actions: 'Lệnh', pal_add_expense: 'Ghi chi tiêu: {0}', pal_toggle_theme: 'Đổi giao diện sáng / tối',
+      pal_toggle_lang: 'Switch to English', pal_sync: 'Đồng bộ ngay', pal_export: 'Xuất JSON', pal_empty: 'Không có kết quả',
+      update_ready: 'Đã có bản mới', reload: 'Tải lại', theme_toggle: 'Đổi sáng / tối', fab_add: 'Ghi nhanh', goal_done_toast: 'Hoàn thành mục tiêu! 🎉'
     },
     en: {
       // Groups
@@ -242,7 +270,35 @@ window.A = window.A || { mods: {}, util: {} };
       set_reset_confirm: 'Erase ALL data? Your current data will be saved in the last-3 backups.',
       set_restore_confirm: 'Restore data from this backup snapshot?',
       set_imported: 'Data imported', set_invalid: 'Invalid JSON file', set_restored: 'Backup restored',
-      set_snapshot_ok: 'Snapshot saved'
+      set_snapshot_ok: 'Snapshot saved',
+      set_backup_pre_sync: 'Before cloud download',
+      // Sync / account
+      set_sync: 'Account & Sync',
+      set_sync_desc: 'Sign in with GitHub to share your data between computer and phone. Data lives in your own secret Gist, no other server involved.',
+      set_sync_step1: 'Step 1: Create a token (only the “gist” scope is needed; pick “No expiration” if you like).',
+      set_sync_step2: 'Step 2: Paste the token below. Use the same token on your phone.',
+      sync_create_token: 'Create token on GitHub ↗', sync_token_ph: 'ghp_…', sync_login: 'Sign in',
+      sync_now: 'Sync now', sync_logout: 'Sign out', sync_logout_wipe: 'Sign out & erase data on this device',
+      sync_logout_confirm: 'Sign out? Data stays on this device and in the cloud.',
+      sync_wipe_confirm: 'Sign out and erase data on THIS DEVICE? (Cloud data is kept.)',
+      sync_as: 'Signed in as {0}',
+      sync_note_secret: 'The token is stored on this device. A secret Gist is unlisted, but anyone with its link can view it, so don\'t share the link.',
+      sync_st_off: 'Not signed in', sync_st_idle: 'Ready', sync_st_pending: 'Waiting to sync…', sync_st_syncing: 'Syncing…',
+      sync_st_ok: 'Synced', sync_st_error: 'Sync error', sync_st_offline: 'Offline',
+      sync_last: 'last {0}',
+      sync_err_401: 'Token invalid or expired', sync_err_403: 'Token lacks gist scope or is rate-limited', sync_err_404: 'Gist not found (token missing gist scope?)',
+      sync_err_empty: 'Paste a token first', sync_pulled: 'Loaded newer data from cloud',
+      sync_conflict: 'Cloud already has data (updated {0}).\n\nOK = Use cloud data on this device (current data is backed up).\nCancel = Overwrite cloud with this device\'s data.',
+      sync_hello: 'Hi {0}! Sync is on',
+      // Home extras
+      home_hi_morning: 'Good morning, {0}', home_hi_afternoon: 'Good afternoon, {0}', home_hi_evening: 'Good evening, {0}',
+      home_steps: 'Steps', home_water: 'Water', home_week: 'Gym week', home_streak_es: 'Spanish streak', home_streak_gym: 'Gym streak',
+      home_spend7: 'Spending, last 7 days', home_activity: 'Activity, 16 weeks', home_less: 'Less', home_more: 'More',
+      home_banner: 'Sign in to sync your data between computer and phone.', home_banner_btn: 'Sign in', dismiss: 'Hide',
+      // Palette & shell
+      pal_nav: 'Go to', pal_actions: 'Actions', pal_add_expense: 'Log expense: {0}', pal_toggle_theme: 'Toggle light / dark',
+      pal_toggle_lang: 'Chuyển sang Tiếng Việt', pal_sync: 'Sync now', pal_export: 'Export JSON', pal_empty: 'No results',
+      update_ready: 'New version available', reload: 'Reload', theme_toggle: 'Toggle light / dark', fab_add: 'Quick add', goal_done_toast: 'Goal completed! 🎉'
     }
   };
 

@@ -1,4 +1,4 @@
-// UI shell: sidebar, router, theme engine, custom tabs, i18n toggle, command palette (Ctrl/Cmd+K)
+// UI shell: sidebar, router, theme engine, icons, toast, command palette (Ctrl/Cmd+K), celebrations
 (function (A) {
   const U = A.util, $ = s => document.querySelector(s), E = U.esc;
   const GROUPS = [
@@ -21,10 +21,88 @@
     { id: 'forest', name: 'Forest', preview: ['#0b1510', '#122119', '#34d399'] },
     { id: 'sunset', name: 'Espresso', preview: ['#14100e', '#1e1815', '#f97316'] }
   ];
+  const DARK = ['dark', 'midnight', 'forest', 'sunset'];
   A.groups = GROUPS;
-  A.closedGroups = {};
-  A.toast = msg => { const t = $('#toast'); if (!t) return; t.textContent = msg; t.classList.add('show'); clearTimeout(A._tt); A._tt = setTimeout(() => t.classList.remove('show'), 2000); };
-  A.go = id => { A.state.tab = id; A.save(); A.render(); window.scrollTo(0, 0); };
+
+  // ---- Icons (Lucide-style, stroke = currentColor) ----
+  const ICONS = {
+    home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+    calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    dumbbell: '<path d="M6 5v14M18 5v14M3 8v8M21 8v8M6 12h12"/>',
+    languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
+    book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+    droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>'
+  };
+  A.svg = (name, size) => `<svg class="i" width="${size || 18}" height="${size || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+  const MOD_ICON = { home: 'home', finance: 'wallet', timesheet: 'calendar', goals: 'target', gym: 'dumbbell', spanish: 'languages', toeic: 'book', settings: 'sliders' };
+
+  // ---- Device-local UI prefs (not synced) ----
+  const UI_KEY = 'ambedo_ui';
+  let ui = {};
+  try { ui = JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch (e) {}
+  ui.closedGroups = ui.closedGroups || {};
+  A.ui = ui;
+  A.saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} };
+  A.closedGroups = ui.closedGroups;
+
+  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- Toast (optionally with an action button) ----
+  A.toast = (msg, action) => {
+    const t = $('#toast'); if (!t) return;
+    t.innerHTML = `<span>${E(msg)}</span>${action ? `<button type="button" class="toast-act">${E(action.label)}</button>` : ''}`;
+    t.classList.toggle('has-act', !!action);
+    if (action) t.querySelector('button').onclick = () => { t.classList.remove('show'); action.run(); };
+    t.classList.add('show');
+    clearTimeout(A._tt);
+    A._tt = setTimeout(() => t.classList.remove('show'), action ? 10000 : 2200);
+  };
+
+  // ---- Celebration: confetti burst + haptic ----
+  A.celebrate = () => {
+    try { navigator.vibrate && navigator.vibrate([18, 40, 18]); } catch (e) {}
+    if (reduceMotion()) return;
+    const c = document.createElement('canvas');
+    c.className = 'confetti';
+    const dpr = window.devicePixelRatio || 1;
+    c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+    document.body.appendChild(c);
+    const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
+    const acc = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#ea580c';
+    const colors = [acc, '#facc15', '#22c55e', '#38bdf8', '#f472b6'];
+    const P = Array.from({ length: 110 }, () => ({
+      x: innerWidth / 2, y: innerHeight * 0.38,
+      vx: (Math.random() - 0.5) * 13, vy: -Math.random() * 13 - 4,
+      s: Math.random() * 6 + 4, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.35,
+      c: colors[(Math.random() * colors.length) | 0]
+    }));
+    const t0 = performance.now();
+    (function frame(now) {
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      P.forEach(p => {
+        p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+        ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+      });
+      if (now - t0 < 1800) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  };
+
   const mod = () => A.mods[A.state.tab] || A.mods.home;
   const list = () => Object.values(A.mods).sort((a, b) => a.order - b.order);
 
@@ -37,13 +115,24 @@
     const icon = (custom.icon && custom.icon.trim()) || m.icon;
     return { icon, label, short };
   };
+  // HTML icon for a module: user's custom emoji wins, otherwise the built-in SVG.
+  A.tabIcon = (m, size) => {
+    const custom = A.state.tabMeta && A.state.tabMeta[m.id] && A.state.tabMeta[m.id].icon && A.state.tabMeta[m.id].icon.trim();
+    if (custom) return `<span class="emo">${E(custom)}</span>`;
+    return MOD_ICON[m.id] ? A.svg(MOD_ICON[m.id], size) : `<span class="emo">${E(m.icon)}</span>`;
+  };
+
+  const resolvedTheme = () => {
+    const t = A.state.theme || 'light';
+    return t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+  };
+  A.isDark = () => DARK.includes(resolvedTheme());
 
   function applyTheme() {
-    const t = A.state.theme || 'light';
-    const resolved = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+    const resolved = resolvedTheme();
     const root = document.documentElement;
     root.dataset.theme = resolved;
-    root.classList.toggle('dark', ['dark', 'midnight', 'forest', 'sunset'].includes(resolved));
+    root.classList.toggle('dark', DARK.includes(resolved));
     root.lang = A.lang();
     if (A.state.accent) {
       root.style.setProperty('--acc', A.state.accent);
@@ -53,44 +142,79 @@
       root.style.removeProperty('--accbg');
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      const acc = getComputedStyle(root).getPropertyValue('--acc').trim();
-      if (acc) meta.setAttribute('content', acc);
-    }
+    if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || '#f8f8f9');
   }
   A.applyTheme = applyTheme;
+
+  // Toggle between the last-used light theme and the last-used dark theme.
+  A.toggleTheme = () => {
+    const cur = resolvedTheme();
+    if (DARK.includes(cur)) { ui.lastDark = cur; A.state.theme = ui.lastLight || 'light'; }
+    else { ui.lastLight = cur; A.state.theme = ui.lastDark || 'dark'; }
+    A.saveUI(); A.save();
+    const th = A.THEMES.find(x => x.id === A.state.theme);
+    A.toast(A.t('theme_changed', th ? th.name : A.state.theme));
+    A.render();
+  };
+
+  // Rebuild the focused control after a full re-render so keyboard/typing flow isn't lost.
+  function focusKey(el) {
+    if (!el || el === document.body || !$('#view').contains(el)) return null;
+    const attrs = ['name', 'data-chg', 'data-act', 'data-id', 'data-v', 'data-go'].filter(a => el.hasAttribute(a));
+    if (!attrs.length) return null;
+    return { sel: el.tagName.toLowerCase() + attrs.map(a => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join(''), start: el.selectionStart, end: el.selectionEnd };
+  }
 
   A.render = () => {
     applyTheme();
     const cur = mod();
     const curInfo = A.tabInfo(cur);
+    const fk = focusKey(document.activeElement);
     $('#side .items-wrap').innerHTML = GROUPS.map(g => {
       const items = list().filter(m => m.group === g.id);
       if (!items.length) return '';
-      return `<div class="grp ${A.closedGroups[g.id] ? 'closed' : ''}" data-grp="${g.id}"><span>${E(A.t(g.key))}</span><span>${A.closedGroups[g.id] ? '+' : '–'}</span></div>
+      const closed = !!ui.closedGroups[g.id];
+      return `<button type="button" class="grp ${closed ? 'closed' : ''}" data-grp="${g.id}" aria-expanded="${!closed}"><span>${E(A.t(g.key))}</span><span aria-hidden="true">${closed ? '+' : '–'}</span></button>
       <div class="items">${items.map(m => {
-        const ti = A.tabInfo(m);
-        return `<button class="nav ${m.id === cur.id ? 'on' : ''}" data-go="${m.id}"><span class="ico">${E(ti.icon)}</span><span class="lbl">${E(ti.label)}</span></button>`;
+        const ti = A.tabInfo(m), on = m.id === cur.id;
+        return `<button class="nav ${on ? 'on' : ''}" data-go="${m.id}" ${on ? 'aria-current="page"' : ''}><span class="ico">${A.tabIcon(m)}</span><span class="lbl">${E(ti.label)}</span></button>`;
       }).join('')}</div>`;
     }).join('');
     $('#bottom').innerHTML = ['home', 'finance', 'gym', 'timesheet', 'settings'].filter(id => A.mods[id]).map(id => {
-      const ti = A.tabInfo(A.mods[id]);
-      return `<button class="${id === cur.id ? 'on' : ''}" data-go="${id}"><span>${E(ti.icon)}</span><b>${E(ti.short)}</b></button>`;
+      const ti = A.tabInfo(A.mods[id]), on = id === cur.id;
+      return `<button class="${on ? 'on' : ''}" data-go="${id}" ${on ? 'aria-current="page"' : ''}><span>${A.tabIcon(A.mods[id], 20)}</span><b>${E(ti.short)}</b></button>`;
     }).join('');
     $('#title').textContent = curInfo.label;
     const sub = typeof cur.subtitle === 'function' ? cur.subtitle() : (cur.subKey ? A.t(cur.subKey) : (cur.subtitle || ''));
     $('#subtitle').textContent = sub;
+    document.title = curInfo.label + ' · Ambedo';
     const langBtn = $('#lang-btn');
     if (langBtn) langBtn.textContent = A.lang().toUpperCase();
+    const themeBtn = $('#theme');
+    if (themeBtn) { themeBtn.innerHTML = A.svg(A.isDark() ? 'sun' : 'moon', 16); themeBtn.title = A.t('theme_toggle'); themeBtn.setAttribute('aria-label', A.t('theme_toggle')); }
+    const fab = $('#fab');
+    if (fab) { fab.hidden = cur.id === 'settings'; fab.setAttribute('aria-label', A.t('fab_add')); }
     $('#view').innerHTML = cur.render();
     if (cur.after) cur.after();
+    if (fk) {
+      const el = $('#view').querySelector(fk.sel);
+      if (el) { el.focus({ preventScroll: true }); try { if (fk.start != null) el.setSelectionRange(fk.start, fk.end); } catch (e) {} }
+    }
     $('#side').classList.remove('open');
+    if (A.sync) A.sync.refreshBadge();
+  };
+
+  A.go = id => {
+    A.state.tab = id; A.save();
+    const swap = () => { A.render(); window.scrollTo(0, 0); };
+    if (document.startViewTransition && !reduceMotion()) document.startViewTransition(swap);
+    else swap();
   };
 
   function run(fn, a, b) { if (!fn) return; const r = fn(a, b); if (r === 'save') A.save(); else if (r !== false) { A.save(); A.render(); } }
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-grp]');
-    if (g) { A.closedGroups[g.dataset.grp] = !A.closedGroups[g.dataset.grp]; return A.render(); }
+    if (g) { ui.closedGroups[g.dataset.grp] = !ui.closedGroups[g.dataset.grp]; A.saveUI(); return A.render(); }
     const go = e.target.closest('[data-go]');
     if (go) { closePalette(); return A.go(go.dataset.go); }
     if (e.target.closest('#menu')) return $('#side').classList.toggle('open');
@@ -99,15 +223,13 @@
       A.state.lang = A.lang() === 'vi' ? 'en' : 'vi';
       A.save(); A.toast(A.t('lang_changed')); return A.render();
     }
-    if (e.target.closest('#theme')) {
-      const ids = A.THEMES.map(x => x.id);
-      const next = ids[(ids.indexOf(A.state.theme) + 1) % ids.length];
-      A.state.theme = next; A.save();
-      const th = A.THEMES.find(x => x.id === next);
-      A.toast(A.t('theme_changed', th ? th.name : next));
-      return A.render();
-    }
+    if (e.target.closest('#theme')) return A.toggleTheme();
     if (e.target.closest('#palette-btn')) return openPalette();
+    if (e.target.closest('#sync-btn')) {
+      if (A.sync && A.sync.user) { A.sync.sync(); return; }
+      return A.go('settings');
+    }
+    if (e.target.closest('#fab')) return quickAdd();
     const a = e.target.closest('[data-act]');
     if (a) {
       const fn = mod().on && mod().on[a.dataset.act];
@@ -127,30 +249,86 @@
     run(fn, data, f);
   });
 
-  // Command palette
+  function quickAdd() {
+    const focusQuick = () => { const q = $('#view [name="q"]'); if (q) { q.focus(); q.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); } };
+    if (A.state.tab !== 'home' && A.state.tab !== 'finance') { A.go('home'); setTimeout(focusQuick, 60); }
+    else focusQuick();
+  }
+
+  // ---- Command palette: navigation + actions, arrow-key selection ----
+  function actions(q) {
+    const out = [];
+    const looksLikeExpense = /\d+(?:[.,]\d+)?\s*(k|tr|m)?\b/i.test(q) && q.trim().split(/\s+/).length >= 2;
+    if (looksLikeExpense && A.mods.finance) out.push({ icon: 'plus', label: A.t('pal_add_expense', q.trim()), run: () => { A.mods.finance.on.quick({ q: q.trim() }); A.save(); A.render(); } });
+    out.push({ icon: A.isDark() ? 'sun' : 'moon', label: A.t('pal_toggle_theme'), keys: 'theme dark light sáng tối giao diện', run: A.toggleTheme });
+    out.push({ icon: 'globe', label: A.t('pal_toggle_lang'), keys: 'language ngôn ngữ english tiếng việt', run: () => { A.state.lang = A.lang() === 'vi' ? 'en' : 'vi'; A.save(); A.render(); } });
+    if (A.sync && A.sync.user) out.push({ icon: 'refresh', label: A.t('pal_sync'), keys: 'sync đồng bộ cloud', run: () => A.sync.sync() });
+    out.push({ icon: 'download', label: A.t('pal_export'), keys: 'export xuất backup json', run: () => A.mods.settings.on.export() });
+    const ql = q.toLowerCase();
+    return out.filter((x, i) => (i === 0 && looksLikeExpense) || !ql || (x.label + ' ' + (x.keys || '')).toLowerCase().includes(ql));
+  }
   function openPalette() {
     let d = $('#pal'); if (d) return d.querySelector('input').focus();
+    const prevFocus = document.activeElement;
     d = document.createElement('div'); d.id = 'pal';
-    d.innerHTML = `<div class="card pal-box"><input id="pal-in" placeholder="${E(A.t('palette_ph'))}"><div id="pal-list"></div></div>`;
+    d.innerHTML = `<div class="card pal-box" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="pal-in-wrap">${A.svg('search', 16)}<input id="pal-in" placeholder="${E(A.t('palette_ph'))}" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="pal-list"></div>
+      <div id="pal-list" role="listbox"></div></div>`;
     document.body.appendChild(d);
+    d._prev = prevFocus;
     const inp = d.querySelector('input'), box = d.querySelector('#pal-list');
+    let items = [], idx = 0;
     const draw = () => {
-      const q = inp.value.toLowerCase();
-      box.innerHTML = list().filter(m => {
-        const ti = A.tabInfo(m);
-        return (ti.label + ' ' + m.id + ' ' + (m.keys || '')).toLowerCase().includes(q);
-      }).map(m => {
-        const ti = A.tabInfo(m);
-        return `<button class="nav" data-go="${m.id}"><span class="ico">${E(ti.icon)}</span><span class="lbl">${E(ti.label)}</span></button>`;
-      }).join('');
+      const q = inp.value;
+      const ql = q.toLowerCase();
+      const navs = list().filter(m => (A.tabInfo(m).label + ' ' + m.id + ' ' + (m.keys || '')).toLowerCase().includes(ql))
+        .map(m => ({ html: A.tabIcon(m), label: A.tabInfo(m).label, run: () => A.go(m.id) }));
+      const acts = actions(q).map(a => ({ html: A.svg(a.icon), label: a.label, run: a.run }));
+      // When the query looks like an expense, lead with that action
+      items = acts.length && /\d/.test(q) ? acts.concat(navs) : navs.concat(acts);
+      idx = Math.min(idx, Math.max(0, items.length - 1));
+      const sec = (title, arr, offset) => arr.length ? `<div class="pal-sec">${E(title)}</div>` + arr.map((it, i) =>
+        `<button type="button" class="nav ${offset + i === idx ? 'on' : ''}" role="option" aria-selected="${offset + i === idx}" data-pi="${offset + i}"><span class="ico">${it.html}</span><span class="lbl">${E(it.label)}</span></button>`).join('') : '';
+      const navFirst = items[0] && navs.includes(items[0]);
+      box.innerHTML = items.length
+        ? (navFirst ? sec(A.t('pal_nav'), navs, 0) + sec(A.t('pal_actions'), acts, navs.length) : sec(A.t('pal_actions'), acts, 0) + sec(A.t('pal_nav'), navs, acts.length))
+        : `<div class="sub" style="padding:10px">${E(A.t('pal_empty'))}</div>`;
+      const on = box.querySelector('.nav.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     };
-    inp.oninput = draw; draw(); inp.focus();
-    inp.onkeydown = ev => { if (ev.key === 'Enter') { const f = box.querySelector('[data-go]'); if (f) { closePalette(); A.go(f.dataset.go); } } };
+    const pick = i => { const it = items[i]; if (!it) return; closePalette(true); it.run(); };
+    inp.oninput = () => { idx = 0; draw(); };
+    draw(); inp.focus();
+    inp.onkeydown = ev => {
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); idx = (idx + 1) % Math.max(1, items.length); draw(); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); idx = (idx - 1 + items.length) % Math.max(1, items.length); draw(); }
+      else if (ev.key === 'Enter') { ev.preventDefault(); pick(idx); }
+      else if (ev.key === 'Tab') ev.preventDefault();
+    };
+    box.onclick = ev => { const b = ev.target.closest('[data-pi]'); if (b) { ev.stopPropagation(); pick(Number(b.dataset.pi)); } };
     d.onclick = ev => { if (ev.target === d) closePalette(); };
   }
-  function closePalette() { const d = $('#pal'); if (d) d.remove(); }
+  function closePalette(skipRestore) {
+    const d = $('#pal'); if (!d) return;
+    const prev = d._prev; d.remove();
+    if (!skipRestore && prev && prev.focus) prev.focus();
+  }
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
-    if (e.key === 'Escape') closePalette();
+    if (e.key === 'Escape') { closePalette(); $('#side').classList.remove('open'); }
+    // Make non-button clickable cards keyboard-operable
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-go][tabindex], .card[data-act][tabindex]')) { e.preventDefault(); e.target.click(); }
   });
+
+  // Manifest shortcuts: ?go=finance
+  try {
+    const p = new URLSearchParams(location.search).get('go');
+    if (p) { A.state.tab = p; history.replaceState(null, '', location.pathname); }
+  } catch (e) {}
+
+  // Hairline under the sticky header once content scrolls beneath it
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => { const h = $('header.top'); if (h) h.classList.toggle('scrolled', scrollY > 4); ticking = false; });
+  }, { passive: true });
 })(window.A);

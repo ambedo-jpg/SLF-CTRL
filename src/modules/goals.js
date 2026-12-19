@@ -33,7 +33,7 @@
     },
     on: {
       gadd: d => { S().goals.push({ id: U.uid(), type: d.type, category: d.category, title: d.title, priority: 'Trung bình', deadline: d.deadline, budget: Number(d.budget) || 0, saved: 0, completed: false }); },
-      gdone: el => { const x = S().goals.find(g => g.id === el.dataset.id); x.completed = !x.completed; },
+      gdone: el => { const x = S().goals.find(g => g.id === el.dataset.id); x.completed = !x.completed; if (x.completed) { A.toast(A.t('goal_done_toast')); A.celebrate(); } },
       gdel: el => { if (!confirm(T('goal_del_confirm'))) return false; S().goals = S().goals.filter(g => g.id !== el.dataset.id); },
       gsave: el => { const v = Number(prompt(T('goal_contrib_prompt'), 100000)); if (!v) return false; const x = S().goals.find(g => g.id === el.dataset.id); x.saved = (x.saved || 0) + v; }
     }

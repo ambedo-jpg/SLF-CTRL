@@ -1,7 +1,7 @@
 // Store: state + localStorage + migration + rolling 3-version JSON backups.
 window.A = window.A || { mods: {}, util: {} };
 (function (A) {
-  const APP_VERSION = '3.1.0';
+  const APP_VERSION = '3.2.0';
   const KEY = 'ambedo_v3';
   const BACKUP_KEY = 'ambedo_backups_v3';
   const OLD_KEYS = ['gh_vault_pro_plain_v2'];
@@ -14,7 +14,7 @@ window.A = window.A || { mods: {}, util: {} };
 
   function defaults() {
     return {
-      v: 3, appVersion: APP_VERSION, owner: 'Gia Hưng',
+      v: 3, appVersion: APP_VERSION, owner: 'Gia Hưng', updatedAt: 0,
       lang: 'vi', theme: 'light', accent: '', tabMeta: {},
       tab: 'home', month: today().slice(0, 7),
       wallets: [
@@ -50,21 +50,53 @@ window.A = window.A || { mods: {}, util: {} };
     return m;
   }
 
-  // Rolling 3-version JSON backups stored separately in localStorage
-  function readBackups() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(BACKUP_KEY));
-      return Array.isArray(arr) ? arr.slice(0, MAX_BACKUPS) : [];
-    } catch (e) { return []; }
+  // Rolling 3-version JSON backups. Kept in IndexedDB so they don't eat the ~5MB localStorage quota
+  // that the main data needs. In-memory cache keeps reads synchronous; localStorage is only a fallback.
+  const sortBk = list => list.sort((a, b) => b.ts - a.ts).slice(0, MAX_BACKUPS);
+  function readLSBackups() {
+    try { const arr = JSON.parse(localStorage.getItem(BACKUP_KEY)); return Array.isArray(arr) ? arr : []; } catch (e) { return []; }
   }
+  let bkCache = sortBk(readLSBackups()), bkDB = null;
+  function idbPut(list) {
+    try { bkDB.transaction('kv', 'readwrite').objectStore('kv').put(list, 'backups'); } catch (e) {}
+  }
+  try {
+    const req = indexedDB.open('ambedo', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => {
+      bkDB = req.result;
+      const get = bkDB.transaction('kv').objectStore('kv').get('backups');
+      get.onsuccess = () => {
+        const fromDB = Array.isArray(get.result) ? get.result : [];
+        const seen = new Set(fromDB.map(b => b.id));
+        bkCache = sortBk(fromDB.concat(bkCache.filter(b => !seen.has(b.id))));
+        idbPut(bkCache);
+        localStorage.removeItem(BACKUP_KEY);
+        if (A.state && A.state.tab === 'settings' && A.render) A.render();
+      };
+    };
+  } catch (e) {}
+  function readBackups() { return bkCache.slice(); }
   function writeBackups(list) {
-    try { localStorage.setItem(BACKUP_KEY, JSON.stringify(list.slice(0, MAX_BACKUPS))); } catch (e) {}
+    bkCache = sortBk(list.slice());
+    if (bkDB) idbPut(bkCache);
+    else { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(bkCache)); } catch (e) {} }
   }
   function dataSignature(obj) {
     if (!obj) return '';
     const copy = Object.assign({}, obj);
-    delete copy.tab; delete copy.month;
+    delete copy.tab; delete copy.month; delete copy.updatedAt;
     return JSON.stringify(copy);
+  }
+  // Replace whole state (restore/import/sync). touch=true marks it as the newest edit.
+  function replaceState(obj, tab, touch) {
+    const keep = A.state ? { tab: A.state.tab, month: A.state.month } : {};
+    A.state = merge(defaults(), obj);
+    A.state.tab = tab || keep.tab || 'home';
+    A.state.month = keep.month || A.state.month;
+    if (touch) A.state.updatedAt = Date.now();
+    lastSig = dataSignature(A.state);
+    try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) {}
   }
   function pushBackup(obj, reason, verOverride) {
     if (!obj) return;
@@ -104,11 +136,8 @@ window.A = window.A || { mods: {}, util: {} };
       const item = readBackups().find(x => x.id === id);
       if (!item) return false;
       pushBackup(A.state, 'pre_restore', APP_VERSION);
-      const parsed = JSON.parse(item.data);
-      A.state = merge(defaults(), parsed);
-      A.state.tab = 'settings';
-      lastSig = dataSignature(A.state);
-      try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) {}
+      replaceState(JSON.parse(item.data), 'settings', true);
+      if (A.sync) A.sync.schedule();
       return true;
     }
   };
@@ -138,28 +167,34 @@ window.A = window.A || { mods: {}, util: {} };
   A.state = load();
   A.save = (reason) => {
     try {
-      const sig = dataSignature(A.state);
+      const sig = dataSignature(A.state), changed = sig !== lastSig;
+      if (changed) A.state.updatedAt = Date.now();
       localStorage.setItem(KEY, JSON.stringify(A.state));
-      if (sig !== lastSig) {
+      if (changed) {
         lastSig = sig;
         pushBackup(A.state, reason || 'auto', APP_VERSION);
+        if (A.sync) A.sync.schedule();
       }
     } catch (e) { A.toast(A.t ? A.t('save_err') : 'Không lưu được dữ liệu'); }
   };
   A.reset = () => {
     pushBackup(A.state, 'pre_reset', APP_VERSION);
-    A.state = merge(defaults(), null);
-    lastSig = dataSignature(A.state);
-    try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) {}
+    replaceState(null, 'settings', true);
+    if (A.sync) A.sync.schedule();
   };
   A.importJSON = txt => {
     const o = JSON.parse(txt);
     pushBackup(A.state, 'pre_import', APP_VERSION);
-    A.state = merge(defaults(), o);
-    A.state.tab = 'settings';
-    lastSig = dataSignature(A.state);
-    try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) {}
+    replaceState(o, 'settings', true);
+    if (A.sync) A.sync.schedule();
   };
+  // Used by cloud sync: adopt remote data without marking it as a new local edit.
+  A.adoptRemote = obj => {
+    pushBackup(A.state, 'pre_sync', APP_VERSION);
+    replaceState(obj, null, false);
+  };
+  A.dataSignature = () => dataSignature(A.state);
+  A.isPristine = () => dataSignature(A.state) === dataSignature(merge(defaults(), null));
 
   const U = A.util;
   U.pad = pad; U.ds = ds; U.today = today;

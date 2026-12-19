@@ -9,9 +9,47 @@
   function reasonLabel(r) {
     const map = {
       auto: 'set_backup_auto', manual: 'set_backup_manual', update: 'set_backup_update',
-      pre_import: 'set_backup_pre_import', pre_reset: 'set_backup_pre_reset', pre_restore: 'set_backup_pre_restore'
+      pre_import: 'set_backup_pre_import', pre_reset: 'set_backup_pre_reset', pre_restore: 'set_backup_pre_restore', pre_sync: 'set_backup_pre_sync'
     };
     return T(map[r] || 'set_backup_auto');
+  }
+
+  const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Ambedo%20Sync';
+  function syncCard() {
+    if (!A.sync) return '';
+    const u = A.sync.user;
+    if (!u) return `
+      <div class="card" id="sync-card">
+        <h2>${A.svg('cloud', 16).replace('class="i"', 'class="i" style="display:inline;vertical-align:-3px;margin-right:6px"')}${E(T('set_sync'))}</h2>
+        <p class="sub" style="margin:0 0 10px">${E(T('set_sync_desc'))}</p>
+        <ol class="steps-list">
+          <li>${E(T('set_sync_step1'))} <a class="acc" href="${TOKEN_URL}" target="_blank" rel="noopener"><b>${E(T('sync_create_token'))}</b></a></li>
+          <li>${E(T('set_sync_step2'))}</li>
+        </ol>
+        <form data-form="synclogin" class="row">
+          <input name="token" type="password" class="grow" placeholder="${E(T('sync_token_ph'))}" autocomplete="off" spellcheck="false" required aria-label="GitHub token">
+          <button class="btn p">${E(T('sync_login'))}</button>
+        </form>
+        <p class="sub" style="margin:10px 0 0">${E(T('sync_note_secret'))}</p>
+      </div>`;
+    return `
+      <div class="card" id="sync-card">
+        <h2>${E(T('set_sync'))}</h2>
+        <div class="row sp">
+          <div class="sync-user">
+            ${u.avatar ? `<img src="${E(u.avatar)}" alt="">` : A.svg('user', 32)}
+            <div><b>${E(T('sync_as', u.login))}</b><div class="sub" id="sync-status">${E(A.sync.statusText())}</div></div>
+          </div>
+          <div class="row">
+            <button class="btn s p" data-act="syncnow">${A.svg('refresh', 14)} ${E(T('sync_now'))}</button>
+            <button class="btn s" data-act="synclogout">${E(T('sync_logout'))}</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <a class="sub" href="https://gist.github.com/${E(u.login)}/${E(u.gistId)}" target="_blank" rel="noopener">Gist ↗</a>
+          <button class="btn s danger" data-act="synclogoutwipe" style="margin-left:auto">${E(T('sync_logout_wipe'))}</button>
+        </div>
+      </div>`;
   }
 
   A.mods.settings = {
@@ -51,7 +89,7 @@
           </td>
         </tr>`).join('');
 
-      return `
+      return `${syncCard()}
       <div class="card">
         <h2>${E(T('set_profile'))}</h2>
         <div class="form-row">
@@ -112,6 +150,14 @@
       </div>`;
     },
     on: {
+      synclogin: (d, form) => {
+        const btn = form.querySelector('button'); btn.disabled = true;
+        A.sync.login(d.token).then(() => A.render()).catch(e => { A.toast(e.message); btn.disabled = false; });
+        return false;
+      },
+      syncnow: () => { A.sync.sync(); return false; },
+      synclogout: () => { if (confirm(T('sync_logout_confirm'))) { A.sync.logout(false); A.render(); } return false; },
+      synclogoutwipe: () => { if (confirm(T('sync_wipe_confirm'))) { A.sync.logout(true); A.render(); } return false; },
       owner: el => { S().owner = el.value; return 'save'; },
       lang: el => { S().lang = el.value; A.toast(T('lang_changed')); },
       settheme: el => { S().theme = el.dataset.v; },
