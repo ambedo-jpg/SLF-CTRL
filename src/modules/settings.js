@@ -122,6 +122,65 @@
           <div><b>${E(T('set_glass'))}</b><div class="sub">${E(T('set_glass_desc'))}</div></div>
           <input type="checkbox" data-chg="setglass" ${s.glass !== false ? 'checked' : ''}>
         </label>
+        ${s.glass !== false ? (() => {
+          const go = Object.assign({ bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }, s.glassOpts || {});
+          const presets = [
+            ['ghibli', T('gl_bg_ghibli'), A.bg && A.bg.presets.ghibli],
+            ['hills', T('gl_bg_hills'), A.bg && A.bg.presets.hills],
+            ['night', T('gl_bg_night'), A.bg && A.bg.presets.night],
+            ['photo', T('gl_bg_photo'), A.bg && A.bg.presets.photo],
+            ['none', T('gl_bg_none'), '']
+          ];
+          const hasUp = A.bg && A.bg.hasCustom();
+          const sliders = [
+            ['opacity', T('gl_opacity'), 15, 95, 1, '%'],
+            ['blur', T('gl_blur'), 0, 32, 1, 'px'],
+            ['sat', T('gl_sat'), 100, 220, 5, '%'],
+            ['dim', T('gl_dim'), 0, 75, 1, '%'],
+            ['bgBlur', T('gl_bg_blur'), 0, 14, 1, 'px'],
+            ['radius', T('gl_radius'), 6, 24, 1, 'px']
+          ];
+          return `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+            <div class="row sp" style="margin-bottom:8px">
+              <span class="sub"><b>${E(T('gl_bg_lbl'))}</b></span>
+              <div class="row" style="gap:4px">
+                <button type="button" class="btn s" data-act="glpreset" data-v="ultra">${E(T('gl_pre_ultra'))}</button>
+                <button type="button" class="btn s" data-act="glpreset" data-v="bal">${E(T('gl_pre_bal'))}</button>
+                <button type="button" class="btn s" data-act="glpreset" data-v="clear">${E(T('gl_pre_clear'))}</button>
+                <button type="button" class="btn s" data-act="glpreset" data-v="reset">${E(T('gl_pre_reset'))}</button>
+              </div>
+            </div>
+            <div class="bg-grid">
+              ${presets.map(([id, lbl, src]) => `
+                <button type="button" class="bg-opt ${go.bg === id ? 'on' : ''}" data-act="setbg" data-v="${id}">
+                  <div class="bg-thumb ${id === 'none' ? 'none' : ''}" ${src ? `style="background-image:url('${src}')"` : ''}></div>
+                  <span>${E(lbl)}</span>
+                </button>`).join('')}
+              ${hasUp ? `<button type="button" class="bg-opt ${go.bg === 'upload' ? 'on' : ''}" data-act="setbg" data-v="upload">
+                <div class="bg-thumb" style="background-image:url('${E(A.bg.customUrl())}')"></div>
+                <span>${E(T('gl_bg_custom'))}</span>
+              </button>` : ''}
+            </div>
+            <div class="row" style="gap:6px;margin-bottom:10px">
+              <label class="btn s" style="cursor:pointer">
+                <span>${E(T('gl_upload_btn'))}</span>
+                <input type="file" accept="image/*" data-chg="glupload" style="display:none">
+              </label>
+              ${hasUp ? `<button type="button" class="btn s danger" data-act="glremimg">${E(T('gl_remove_img'))}</button>` : ''}
+              <form data-form="glurl" class="row grow" style="gap:6px">
+                <input name="url" class="grow" value="${E(go.bg === 'url' ? (go.bgUrl || '') : '')}" placeholder="${E(T('gl_url_ph'))}" style="height:30px;font-size:12px">
+                <button class="btn s">${E(T('gl_url_apply'))}</button>
+              </form>
+            </div>
+            <div class="gl-sliders">
+              ${sliders.map(([k, lbl, min, max, step, unit]) => `
+                <label class="gl-slider">
+                  <div class="row sp"><span>${E(lbl)}</span><b class="num" id="glv-${k}">${go[k]}${unit}</b></div>
+                  <input type="range" min="${min}" max="${max}" step="${step}" value="${go[k]}" data-glk="${k}" data-unit="${unit}" data-chg="glopt">
+                </label>`).join('')}
+            </div>
+          </div>`;
+        })() : ''}
       </div>
 
       <div class="card">
@@ -160,6 +219,19 @@
         <button class="btn danger" data-act="reset">${E(T('set_reset_all'))}</button>
       </div>`;
     },
+    after() {
+      document.querySelectorAll('input[data-glk]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const k = inp.dataset.glk, u = inp.dataset.unit || '';
+          const v = Number(inp.value);
+          S().glassOpts = Object.assign({ bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }, S().glassOpts || {});
+          S().glassOpts[k] = v;
+          const lbl = document.getElementById('glv-' + k);
+          if (lbl) lbl.textContent = v + u;
+          if (A.applyGlass) A.applyGlass();
+        });
+      });
+    },
     on: {
       synclogin: (d, form) => {
         const btn = form.querySelector('button'); btn.disabled = true;
@@ -175,6 +247,50 @@
       accent: el => { S().accent = el.value; },
       resetaccent: () => { S().accent = ''; },
       setglass: el => { S().glass = el.checked; },
+      setbg: el => {
+        S().glassOpts = Object.assign({}, S().glassOpts, { bg: el.dataset.v });
+      },
+      glopt: el => {
+        const k = el.dataset.glk;
+        S().glassOpts = Object.assign({}, S().glassOpts, { [k]: Number(el.value) });
+        if (A.applyGlass) A.applyGlass();
+        return 'save';
+      },
+      glpreset: el => {
+        const p = el.dataset.v;
+        const map = {
+          ultra: { opacity: 38, blur: 14, sat: 180, dim: 12, bgBlur: 0, radius: 18 },
+          bal: { opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 },
+          clear: { opacity: 84, blur: 22, sat: 130, dim: 42, bgBlur: 4, radius: 12 },
+          reset: { bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }
+        };
+        if (map[p]) S().glassOpts = Object.assign({}, S().glassOpts, map[p]);
+      },
+      glupload: el => {
+        const f = el.files && el.files[0];
+        if (!f || !A.bg) return false;
+        A.bg.saveUpload(f).then(() => {
+          S().glassOpts = Object.assign({}, S().glassOpts, { bg: 'upload' });
+          A.save(); A.render();
+          A.toast(T('gl_img_saved'));
+        }).catch(() => A.toast(T('gl_img_err')));
+        return false;
+      },
+      glremimg: () => {
+        if (!A.bg) return false;
+        A.bg.removeUpload().then(() => {
+          if (S().glassOpts && S().glassOpts.bg === 'upload') S().glassOpts.bg = 'ghibli';
+          A.save(); A.render();
+          A.toast(T('gl_img_removed'));
+        });
+        return false;
+      },
+      glurl: d => {
+        const url = (d.url || '').trim();
+        if (!url) return false;
+        S().glassOpts = Object.assign({}, S().glassOpts, { bg: 'url', bgUrl: url });
+        A.toast(T('gl_img_saved'));
+      },
       tabicon: el => {
         const id = el.dataset.id, v = el.value.trim();
         S().tabMeta[id] = Object.assign({}, S().tabMeta[id], { icon: v });

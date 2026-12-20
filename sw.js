@@ -1,7 +1,9 @@
-﻿// Service Worker — Ambedo (v3.6.0)
+﻿// Service Worker — Ambedo (v3.7.0)
 // Network-first for the app shell so JS/CSS/i18n always update together; falls back to cache offline.
-const CACHE_NAME = 'ambedo-v3.6.1';
-const ASSETS = ['./', './index.html', './manifest.json', './assets/css/app.css', './assets/images/forest-bg.jpg', './assets/icons/logo-orange.svg',
+const CACHE_NAME = 'ambedo-v3.7.0';
+const ASSETS = ['./', './index.html', './manifest.json', './assets/css/app.css',
+  './assets/images/bg-ghibli-forest.jpg', './assets/images/bg-misty-hills.jpg', './assets/images/bg-night-canopy.jpg', './assets/images/forest-bg.jpg',
+  './assets/icons/logo-orange.svg',
   './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './src/core/i18n.js', './src/core/store.js', './src/core/ui.js', './src/core/sync.js', './src/data/spanish.js', './src/data/toeic.js',
   './src/modules/home.js', './src/modules/finance.js', './src/modules/timesheet.js', './src/modules/goals.js', './src/modules/schedule.js', './src/modules/diary.js',

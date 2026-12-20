@@ -148,12 +148,100 @@
   };
   A.isDark = () => DARK.includes(resolvedTheme());
 
+  const BG_PRESETS = {
+    ghibli: 'assets/images/bg-ghibli-forest.jpg',
+    hills: 'assets/images/bg-misty-hills.jpg',
+    night: 'assets/images/bg-night-canopy.jpg',
+    photo: 'assets/images/forest-bg.jpg'
+  };
+  let customBgUrl = '';
+
+  function openBgDB() {
+    return new Promise((res, rej) => {
+      try {
+        const req = indexedDB.open('ambedo_bg', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('bg');
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      } catch (e) { rej(e); }
+    });
+  }
+  A.bg = {
+    presets: BG_PRESETS,
+    hasCustom: () => !!customBgUrl,
+    customUrl: () => customBgUrl,
+    async saveUpload(file) {
+      const dataUrl = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(r.error);
+        r.readAsDataURL(file);
+      });
+      const db = await openBgDB();
+      await new Promise((res, rej) => {
+        const tx = db.transaction('bg', 'readwrite');
+        tx.objectStore('bg').put(dataUrl, 'wallpaper');
+        tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+      });
+      customBgUrl = dataUrl;
+    },
+    async removeUpload() {
+      customBgUrl = '';
+      try {
+        const db = await openBgDB();
+        await new Promise(res => {
+          const tx = db.transaction('bg', 'readwrite');
+          tx.objectStore('bg').delete('wallpaper');
+          tx.oncomplete = res; tx.onerror = res;
+        });
+      } catch (e) {}
+    }
+  };
+  openBgDB().then(db => {
+    const req = db.transaction('bg').objectStore('bg').get('wallpaper');
+    req.onsuccess = () => {
+      if (typeof req.result === 'string' && req.result) {
+        customBgUrl = req.result;
+        if (A.applyGlass) A.applyGlass();
+        if (A.state && A.state.tab === 'settings' && A.render) A.render();
+      }
+    };
+  }).catch(() => {});
+
+  function applyGlass() {
+    const root = document.documentElement;
+    const on = A.state.glass !== false;
+    root.classList.toggle('glass', on);
+    const o = Object.assign({ bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }, A.state.glassOpts || {});
+    const alpha = Math.max(0.15, Math.min(0.95, (Number(o.opacity) || 66) / 100));
+    root.style.setProperty('--glass-alpha', String(alpha));
+    root.style.setProperty('--glass-alpha-soft', String(Math.max(0.1, alpha - 0.14).toFixed(2)));
+    root.style.setProperty('--glass-alpha-hi', String(Math.min(0.96, alpha + 0.08).toFixed(2)));
+    root.style.setProperty('--glass-blur', `${Math.max(0, Math.min(32, Number(o.blur) || 0))}px`);
+    root.style.setProperty('--glass-sat', `${Math.max(100, Math.min(220, Number(o.sat) || 100))}%`);
+    root.style.setProperty('--bg-dim', String(Math.max(0, Math.min(0.75, (Number(o.dim) || 0) / 100))));
+    root.style.setProperty('--bg-blur', `${Math.max(0, Math.min(14, Number(o.bgBlur) || 0))}px`);
+    root.style.setProperty('--r', `${Math.max(6, Math.min(24, Number(o.radius) || 14))}px`);
+
+    let img = 'none';
+    if (on) {
+      if (o.bg === 'upload' && customBgUrl) img = `url("${customBgUrl}")`;
+      else if (o.bg === 'url' && o.bgUrl) img = `url("${o.bgUrl.replace(/"/g, '\\"')}")`;
+      else if (o.bg === 'none') img = 'none';
+      else if (BG_PRESETS[o.bg]) img = `url("${BG_PRESETS[o.bg]}")`;
+      else img = `url("${BG_PRESETS.ghibli}")`;
+    }
+    root.style.setProperty('--bg-image', img);
+    root.classList.toggle('no-bg-img', !on || img === 'none');
+  }
+  A.applyGlass = applyGlass;
+
   function applyTheme() {
     const resolved = resolvedTheme();
     const root = document.documentElement;
     root.dataset.theme = resolved;
     root.classList.toggle('dark', DARK.includes(resolved));
-    root.classList.toggle('glass', A.state.glass !== false);
+    applyGlass();
     root.lang = A.lang();
     if (A.state.accent) {
       root.style.setProperty('--acc', A.state.accent);

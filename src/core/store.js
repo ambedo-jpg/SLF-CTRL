@@ -15,7 +15,9 @@ window.A = window.A || { mods: {}, util: {} };
   function defaults() {
     return {
       v: 3, appVersion: APP_VERSION, owner: 'Gia Hưng', updatedAt: 0,
-      lang: 'vi', theme: 'light', accent: '', glass: true, tabMeta: {}, tabOrder: [], hiddenTabs: [],
+      lang: 'vi', theme: 'light', accent: '', glass: true,
+      glassOpts: { bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 },
+      tabMeta: {}, tabOrder: [], hiddenTabs: [],
       tab: 'home', month: today().slice(0, 7),
       wallets: [
         { id: 'bank', name: 'Ngân hàng', initialBalance: 0 },
@@ -56,6 +58,7 @@ window.A = window.A || { mods: {}, util: {} };
     if (!Array.isArray(m.schedule)) m.schedule = [];
     if (!m.scheduleDone || typeof m.scheduleDone !== 'object') m.scheduleDone = {};
     if (m.glass === undefined) m.glass = true;
+    m.glassOpts = Object.assign({ bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }, (raw && raw.glassOpts) || {});
     m.diaryPrefs = Object.assign({ paper: 'lined', font: 'patrick', fontSize: 16 }, (raw && raw.diaryPrefs) || {});
     m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;
