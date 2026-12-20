@@ -13,8 +13,11 @@
   const DOW_KEYS = ['1', '2', '3', '4', '5', '6', '0'];
 
   const allTypes = () => {
+    const hidden = S().gym.hiddenTypes || [];
     const custom = S().gym.customTypes || [];
-    return [...DEFAULT_TYPES, ...custom.filter(x => !DEFAULT_TYPES.includes(x))];
+    const base = DEFAULT_TYPES.filter(x => isRest(x) || !hidden.includes(x));
+    const list = [...base, ...custom.filter(x => !base.includes(x))];
+    return list.length ? list : ['Nghỉ'];
   };
   const tplFor = type => {
     const custom = S().gym.templates && S().gym.templates[type];
@@ -105,8 +108,10 @@
 
       let main;
       if (mod.view === 'plan') {
-        const curEdit = types.includes(mod.editType) ? mod.editType : types[0];
-        const curTpl = tplFor(curEdit);
+        const workoutTypes = types.filter(t => !isRest(t));
+        const curEdit = workoutTypes.includes(mod.editType) ? mod.editType : (workoutTypes[0] || '');
+        const curTpl = curEdit ? tplFor(curEdit) : [];
+        const hasHidden = (g.hiddenTypes || []).length > 0;
         main = `
         <div class="grid g2">
           <div class="card">
@@ -138,19 +143,25 @@
         </div>
 
         <div class="card">
-          <h2>${E(T('gym_custom_types'))}</h2>
+          <div class="row sp" style="margin-bottom:10px">
+            <h2 style="margin:0">${E(T('gym_custom_types'))}</h2>
+            ${hasHidden ? `<button class="btn s" data-act="restoretypes">${E(T('gym_restore_types'))}</button>` : ''}
+          </div>
           <form data-form="addtype" class="row" style="margin-bottom:12px">
             <input name="name" class="grow" placeholder="${E(T('gym_new_type_ph'))}" required>
             <button class="btn p">${E(T('add'))}</button>
           </form>
           <div class="tabs">
-            ${types.filter(t => !isRest(t)).map(t => `
-              <button class="btn s ${curEdit === t ? 'on' : ''}" data-act="picktype" data-t="${E(t)}">${E(t)}</button>
+            ${workoutTypes.map(t => `
+              <span class="type-chip ${curEdit === t ? 'on' : ''}">
+                <button type="button" class="pick" data-act="picktype" data-t="${E(t)}">${E(t)}</button>
+                <button type="button" class="del" data-act="deltype" data-t="${E(t)}" title="${E(T('del'))}" aria-label="${E(T('del'))} ${E(t)}">✕</button>
+              </span>
             `).join('')}
           </div>
-          <div class="row sp" style="margin-bottom:8px">
+          ${curEdit ? `<div class="row sp" style="margin-bottom:8px">
             <b>${E(curEdit)}</b>
-            ${(g.customTypes || []).includes(curEdit) ? `<button class="btn s danger" data-act="deltype" data-t="${E(curEdit)}">${E(T('del'))}</button>` : ''}
+            <button class="btn s danger" data-act="deltype" data-t="${E(curEdit)}">${E(T('del'))}</button>
           </div>
           <div style="margin-bottom:10px">
             ${curTpl.map((ex, idx) => `
@@ -163,7 +174,7 @@
             <input type="hidden" name="type" value="${E(curEdit)}">
             <input name="ex" class="grow" placeholder="${E(T('gym_tpl_ex_ph'))}" required>
             <button class="btn">${E(T('add'))}</button>
-          </form>
+          </form>` : `<div class="sub">${E(T('gym_no_ex'))}</div>`}
         </div>`;
       } else if (mod.view === 'stats') {
         main = `
@@ -281,16 +292,40 @@
       addwater: el => { dy().water = (dy().water || 0) + Number(el.dataset.v); },
       addtype: d => {
         const name = (d.name || '').trim();
-        if (!name || allTypes().includes(name)) return false;
-        S().gym.customTypes.push(name);
-        S().gym.templates[name] = [];
+        if (!name || isRest(name)) return false;
+        const g = S().gym;
+        g.hiddenTypes = (g.hiddenTypes || []).filter(x => x !== name);
+        if (!DEFAULT_TYPES.includes(name) && !(g.customTypes || []).includes(name)) {
+          g.customTypes = g.customTypes || [];
+          g.customTypes.push(name);
+        }
+        if (!g.templates[name]) g.templates[name] = [];
         mod.editType = name;
       },
       deltype: el => {
         const t = el.dataset.t;
-        S().gym.customTypes = (S().gym.customTypes || []).filter(x => x !== t);
-        delete S().gym.templates[t];
-        mod.editType = 'Push';
+        if (isRest(t)) return false;
+        const g = S().gym;
+        if (allTypes().filter(x => !isRest(x)).length <= 1) {
+          A.toast(T('gym_keep_one_type'));
+          return false;
+        }
+        if (!confirm(T('gym_del_type_confirm', t))) return false;
+        g.customTypes = (g.customTypes || []).filter(x => x !== t);
+        if (DEFAULT_TYPES.includes(t)) {
+          g.hiddenTypes = g.hiddenTypes || [];
+          if (!g.hiddenTypes.includes(t)) g.hiddenTypes.push(t);
+        }
+        delete g.templates[t];
+        Object.keys(g.plan).forEach(k => { if (g.plan[k] === t) g.plan[k] = 'Nghỉ'; });
+        const rem = allTypes().filter(x => !isRest(x));
+        mod.editType = rem[0] || '';
+        A.toast(T('gym_type_deleted', t));
+      },
+      restoretypes: () => {
+        S().gym.hiddenTypes = [];
+        if (!mod.editType) mod.editType = 'Push';
+        A.toast(T('gym_types_restored'));
       },
       picktype: el => { mod.editType = el.dataset.t; },
       addtplex: d => {

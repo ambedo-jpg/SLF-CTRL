@@ -63,6 +63,19 @@ window.A = window.A || { mods: {}, util: {} };
       fin_budget_prompt: 'Ngân sách tháng này (VNĐ):',
       fin_no_amt: 'Không thấy số tiền (vd 35k)', fin_recorded: 'Đã ghi {0}', fin_diff_wallet: 'Chọn 2 ví khác nhau',
       fin_day_ph: 'Ngày', fin_who_ph: 'Tên người',
+      fin_sort: 'Sắp xếp:', fin_sort_date_desc: 'Mới nhất', fin_sort_date_asc: 'Cũ nhất',
+      fin_sort_amt_desc: 'Tiền ↓', fin_sort_amt_asc: 'Tiền ↑', fin_sort_name_asc: 'Tên A-Z', fin_sort_cat_asc: 'Loại A-Z',
+      fin_filter_in: 'Đang xem: Thu nhập', fin_filter_out: 'Đang xem: Chi tiêu', fin_filter_cat: 'Mục: {0}',
+      fin_clear_filter: 'Xem tất cả', fin_tap_hint: 'Bấm để xem chi tiết', fin_tx_count: '{0} giao dịch',
+      fin_avg_day: 'TB/ngày', fin_top_cat: 'Chi nhiều nhất', fin_save_rate: 'Tỉ lệ tiết kiệm',
+      fin_pct_title: 'Tỷ trọng chi tiêu theo mục', fin_no_match: 'Không có giao dịch phù hợp.',
+      fin_search_ph: 'Tìm ghi chú, danh mục…', fin_all_wallets: 'Tất cả ví', fin_csv: 'Xuất CSV',
+      fin_undo: 'Hoàn tác', fin_deleted: 'Đã xóa giao dịch', fin_vs_prev: 'so với tháng trước',
+      fin_cat_budget: 'Hạn mức', fin_cat_budget_prompt: 'Hạn mức tháng cho "{0}" (VNĐ, 0 = bỏ):',
+      fin_cat_manage: 'Quản lý danh mục chi tiêu', fin_new_cat_ph: 'Thêm danh mục mới…',
+      fin_del_cat_confirm: 'Xóa danh mục "{0}"?', fin_restore_cats: 'Khôi phục mặc định',
+      fin_wallet_add: 'Thêm ví mới', fin_wallet_name_ph: 'Tên ví (vd: Thẻ tín dụng)…',
+      fin_wallet_del_confirm: 'Xóa ví "{0}"?', fin_wallet_keep_one: 'Cần giữ lại ít nhất 1 ví',
       // Timesheet
       ts_school_lbl: 'Tiết trường', ts_club_lbl: 'Tiết CLB', ts_est_pay: 'Lương dự kiến',
       ts_manual_title: 'Nhập chấm công bằng tay', ts_selected_day: 'Ngày đang chọn',
@@ -75,6 +88,10 @@ window.A = window.A || { mods: {}, util: {} };
       goal_new_ph: 'Mục tiêu mới…', goal_budget_ph: 'Ngân sách', goal_deadline_ph: 'Hạn (vd Q3/2027)',
       goal_empty: 'Chưa có mục tiêu.', goal_contrib: '+ góp tiền', goal_priority: 'ưu tiên {0}',
       goal_del_confirm: 'Xóa mục tiêu này?', goal_contrib_prompt: 'Số tiền góp thêm (VNĐ):',
+      goal_drag_hint: 'Kéo thả thẻ (hoặc dùng nút ↑/↓) để sắp xếp thứ tự ưu tiên.',
+      goal_rank: 'Ưu tiên #{0}', goal_move_up: 'Đưa lên', goal_move_down: 'Đưa xuống',
+      goal_reordered: 'Đã cập nhật thứ tự ưu tiên',
+      goal_edit_title: 'Sửa mục tiêu', goal_saved: 'Đã cập nhật mục tiêu',
       // Gym
       gym_week: 'Tuần này', gym_streak: 'Chuỗi tuần đạt mục tiêu', gym_today_plan: 'Hôm nay',
       gym_tab_cal: 'Lịch & Hôm nay', gym_tab_plan: 'Kế hoạch & Tùy biến', gym_tab_stats: 'Tiến bộ',
@@ -92,6 +109,9 @@ window.A = window.A || { mods: {}, util: {} };
       gym_weight_title: 'Cân nặng', gym_weight_need2: 'Cần ≥ 2 lần cân để vẽ biểu đồ.',
       gym_weight_last: 'Gần nhất: {0}kg ({1})', gym_log_today: 'Ghi hôm nay',
       gym_toast_done: 'Tuyệt! Thêm 1 buổi 💪', gym_rest_type: 'Nghỉ',
+      gym_del_type_confirm: 'Xóa loại buổi tập "{0}"? Các ngày đang xếp lịch loại này sẽ chuyển về Nghỉ.',
+      gym_restore_types: 'Khôi phục mặc định', gym_type_deleted: 'Đã xóa "{0}"', gym_types_restored: 'Đã khôi phục các loại tập mặc định',
+      gym_keep_one_type: 'Cần giữ lại ít nhất 1 loại buổi tập',
       // Spanish
       es_today: 'Hôm nay', es_path: 'Lộ trình', es_cards: 'Flashcard', es_practice: 'Luyện tập', es_ref: 'Tra cứu',
       es_streak: 'Chuỗi ngày học', es_learned: 'Từ đã học / tổng', es_level: 'Trình độ ước tính',
@@ -109,7 +129,7 @@ window.A = window.A || { mods: {}, util: {} };
       set_profile: 'Hồ sơ & Ngôn ngữ', set_owner: 'Tên hiển thị', set_lang: 'Ngôn ngữ',
       set_themes: 'Giao diện & Màu chủ đạo', set_accent: 'Màu nhấn tùy chỉnh', set_accent_auto: 'Theo theme',
       set_tabs: 'Tùy chỉnh Icon & Tên Tab', set_tabs_desc: 'Đổi emoji/icon và tên hiển thị cho từng tab trên thanh điều hướng.',
-      set_tab_icon: 'Icon', set_tab_name: 'Tên tab',
+      set_tab_icon: 'Icon', set_tab_name: 'Tên tab', set_tab_show: 'Hiện', set_tab_order: 'Thứ tự',
       set_backups: 'Bản sao lưu 3 phiên bản gần nhất',
       set_backups_desc: 'Tự động lưu JSON mỗi khi cập nhật dữ liệu hoặc nâng cấp phiên bản. Bạn có thể tải về hoặc khôi phục bất kỳ lúc nào.',
       set_backup_now: 'Lưu snapshot ngay', set_no_backups: 'Chưa có snapshot nào.',
@@ -149,7 +169,8 @@ window.A = window.A || { mods: {}, util: {} };
       // Palette & shell
       pal_nav: 'Chuyển trang', pal_actions: 'Lệnh', pal_add_expense: 'Ghi chi tiêu: {0}', pal_toggle_theme: 'Đổi giao diện sáng / tối',
       pal_toggle_lang: 'Switch to English', pal_sync: 'Đồng bộ ngay', pal_export: 'Xuất JSON', pal_empty: 'Không có kết quả',
-      update_ready: 'Đã có bản mới', reload: 'Tải lại', theme_toggle: 'Đổi sáng / tối', fab_add: 'Ghi nhanh', goal_done_toast: 'Hoàn thành mục tiêu! 🎉'
+      update_ready: 'Đã có bản mới', reload: 'Tải lại', theme_toggle: 'Đổi sáng / tối', fab_add: 'Ghi nhanh', goal_done_toast: 'Hoàn thành mục tiêu! 🎉',
+      side_toggle: 'Ẩn / hiện menu bên trái'
     },
     en: {
       // Groups
@@ -212,6 +233,19 @@ window.A = window.A || { mods: {}, util: {} };
       fin_budget_prompt: 'Monthly budget (VND):',
       fin_no_amt: 'No amount found (e.g. 35k)', fin_recorded: 'Logged {0}', fin_diff_wallet: 'Choose 2 different wallets',
       fin_day_ph: 'Day', fin_who_ph: 'Person',
+      fin_sort: 'Sort:', fin_sort_date_desc: 'Newest', fin_sort_date_asc: 'Oldest',
+      fin_sort_amt_desc: 'Amount ↓', fin_sort_amt_asc: 'Amount ↑', fin_sort_name_asc: 'Name A-Z', fin_sort_cat_asc: 'Category A-Z',
+      fin_filter_in: 'Viewing: Income', fin_filter_out: 'Viewing: Expense', fin_filter_cat: 'Category: {0}',
+      fin_clear_filter: 'Show all', fin_tap_hint: 'Click to view items', fin_tx_count: '{0} tx',
+      fin_avg_day: 'Avg/day', fin_top_cat: 'Top category', fin_save_rate: 'Savings rate',
+      fin_pct_title: 'Spending breakdown by category', fin_no_match: 'No matching transactions.',
+      fin_search_ph: 'Search note, category…', fin_all_wallets: 'All wallets', fin_csv: 'Export CSV',
+      fin_undo: 'Undo', fin_deleted: 'Transaction deleted', fin_vs_prev: 'vs last month',
+      fin_cat_budget: 'Limit', fin_cat_budget_prompt: 'Monthly limit for "{0}" (VND, 0 = clear):',
+      fin_cat_manage: 'Manage expense categories', fin_new_cat_ph: 'Add new category…',
+      fin_del_cat_confirm: 'Delete category "{0}"?', fin_restore_cats: 'Restore defaults',
+      fin_wallet_add: 'Add new wallet', fin_wallet_name_ph: 'Wallet name (e.g. Credit card)…',
+      fin_wallet_del_confirm: 'Delete wallet "{0}"?', fin_wallet_keep_one: 'Keep at least 1 wallet',
       // Timesheet
       ts_school_lbl: 'School periods', ts_club_lbl: 'Club periods', ts_est_pay: 'Est. salary',
       ts_manual_title: 'Manual entry', ts_selected_day: 'Selected date',
@@ -224,6 +258,10 @@ window.A = window.A || { mods: {}, util: {} };
       goal_new_ph: 'New goal…', goal_budget_ph: 'Budget', goal_deadline_ph: 'Deadline (e.g. Q3/2027)',
       goal_empty: 'No goals yet.', goal_contrib: '+ add funds', goal_priority: 'priority {0}',
       goal_del_confirm: 'Delete this goal?', goal_contrib_prompt: 'Add savings amount (VND):',
+      goal_drag_hint: 'Drag cards (or use ↑/↓ buttons) to reorder priority.',
+      goal_rank: 'Priority #{0}', goal_move_up: 'Move up', goal_move_down: 'Move down',
+      goal_reordered: 'Priority order updated',
+      goal_edit_title: 'Edit goal', goal_saved: 'Goal updated',
       // Gym
       gym_week: 'This week', gym_streak: 'Weekly goal streak', gym_today_plan: 'Today',
       gym_tab_cal: 'Calendar & Today', gym_tab_plan: 'Plan & Customize', gym_tab_stats: 'Progress',
@@ -241,6 +279,9 @@ window.A = window.A || { mods: {}, util: {} };
       gym_weight_title: 'Body weight', gym_weight_need2: 'Need ≥ 2 entries to draw chart.',
       gym_weight_last: 'Latest: {0}kg ({1})', gym_log_today: 'Log today',
       gym_toast_done: 'Nice! +1 session 💪', gym_rest_type: 'Rest',
+      gym_del_type_confirm: 'Delete workout type "{0}"? Days scheduled with it will switch to Rest.',
+      gym_restore_types: 'Restore defaults', gym_type_deleted: 'Deleted "{0}"', gym_types_restored: 'Default workout types restored',
+      gym_keep_one_type: 'Keep at least 1 workout type',
       // Spanish
       es_today: 'Today', es_path: 'Path', es_cards: 'Flashcards', es_practice: 'Practice', es_ref: 'Reference',
       es_streak: 'Day streak', es_learned: 'Learned / total', es_level: 'Est. level',
@@ -258,7 +299,7 @@ window.A = window.A || { mods: {}, util: {} };
       set_profile: 'Profile & Language', set_owner: 'Display name', set_lang: 'Language',
       set_themes: 'Theme & Accent', set_accent: 'Custom accent color', set_accent_auto: 'Theme default',
       set_tabs: 'Custom Tab Icons & Names', set_tabs_desc: 'Customize the icon/emoji and display name for each navigation tab.',
-      set_tab_icon: 'Icon', set_tab_name: 'Tab name',
+      set_tab_icon: 'Icon', set_tab_name: 'Tab name', set_tab_show: 'Show', set_tab_order: 'Order',
       set_backups: 'Last 3 Version Backups (JSON)',
       set_backups_desc: 'Automatically saves a JSON snapshot on updates and app upgrades. Download or restore anytime.',
       set_backup_now: 'Save snapshot now', set_no_backups: 'No snapshots yet.',
@@ -298,7 +339,8 @@ window.A = window.A || { mods: {}, util: {} };
       // Palette & shell
       pal_nav: 'Go to', pal_actions: 'Actions', pal_add_expense: 'Log expense: {0}', pal_toggle_theme: 'Toggle light / dark',
       pal_toggle_lang: 'Chuyển sang Tiếng Việt', pal_sync: 'Sync now', pal_export: 'Export JSON', pal_empty: 'No results',
-      update_ready: 'New version available', reload: 'Reload', theme_toggle: 'Toggle light / dark', fab_add: 'Quick add', goal_done_toast: 'Goal completed! 🎉'
+      update_ready: 'New version available', reload: 'Reload', theme_toggle: 'Toggle light / dark', fab_add: 'Quick add', goal_done_toast: 'Goal completed! 🎉',
+      side_toggle: 'Toggle left sidebar'
     }
   };
 

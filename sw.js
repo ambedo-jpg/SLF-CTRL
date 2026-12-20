@@ -1,6 +1,6 @@
 ﻿// Service Worker — Ambedo (v3.2.0)
 // Stale-while-revalidate for the app shell: opens instantly (even offline), refreshes files in the background.
-const CACHE_NAME = 'ambedo-v3.2.0';
+const CACHE_NAME = 'ambedo-v3.3.0';
 const ASSETS = ['./', './index.html', './manifest.json', './assets/css/app.css', './assets/icons/logo-orange.svg',
   './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './src/core/i18n.js', './src/core/store.js', './src/core/ui.js', './src/core/sync.js', './src/data/spanish.js', './src/data/toeic.js',

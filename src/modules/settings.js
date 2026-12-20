@@ -57,7 +57,8 @@
     subKey: 'sub_settings', keys: 'backup export import theme language tab settings',
     render() {
       const s = S();
-      const mods = Object.values(A.mods).sort((a, b) => a.order - b.order);
+      const mods = A.orderedMods ? A.orderedMods() : Object.values(A.mods).sort((a, b) => a.order - b.order);
+      const hiddenTabs = s.hiddenTabs || [];
       const backups = A.backups ? A.backups.list() : [];
 
       const themeGrid = A.THEMES.map(th => `
@@ -66,14 +67,20 @@
           <span>${E(th.name)}</span>
         </button>`).join('');
 
-      const tabRows = mods.map(m => {
+      const tabRows = mods.map((m, idx) => {
         const custom = (s.tabMeta && s.tabMeta[m.id]) || {};
         const ti = A.tabInfo(m);
         const hasCustom = !!(custom.icon || custom.label);
+        const isVis = m.id === 'settings' || !hiddenTabs.includes(m.id);
         return `<tr>
+          <td style="width:44px;text-align:center"><input type="checkbox" data-chg="tabvis" data-id="${m.id}" ${isVis ? 'checked' : ''} ${m.id === 'settings' ? 'disabled' : ''} aria-label="${E(T('set_tab_show'))} ${E(ti.label)}"></td>
           <td style="width:76px"><input value="${E(custom.icon || '')}" placeholder="${E(m.icon)}" data-chg="tabicon" data-id="${m.id}" style="width:64px;text-align:center"></td>
           <td><input value="${E(custom.label || '')}" placeholder="${E(ti.label)}" data-chg="tablabel" data-id="${m.id}" style="width:100%"></td>
-          <td style="width:44px;text-align:right">${hasCustom ? `<button class="btn s" data-act="tabreset" data-id="${m.id}" title="${E(T('reset'))}">↺</button>` : ''}</td>
+          <td style="white-space:nowrap;text-align:right">
+            <button class="btn s icon-btn" data-act="tabup" data-i="${idx}" ${idx === 0 ? 'disabled' : ''} title="↑">↑</button>
+            <button class="btn s icon-btn" data-act="tabdown" data-i="${idx}" ${idx === mods.length - 1 ? 'disabled' : ''} title="↓">↓</button>
+            ${hasCustom ? `<button class="btn s icon-btn" data-act="tabreset" data-id="${m.id}" title="${E(T('reset'))}">↺</button>` : ''}
+          </td>
         </tr>`;
       }).join('');
 
@@ -118,7 +125,7 @@
         <p class="sub" style="margin:0 0 10px">${E(T('set_tabs_desc'))}</p>
         <div class="tbl-wrap">
           <table>
-            <tr><th>${E(T('set_tab_icon'))}</th><th>${E(T('set_tab_name'))}</th><th></th></tr>
+            <tr><th>${E(T('set_tab_show'))}</th><th>${E(T('set_tab_icon'))}</th><th>${E(T('set_tab_name'))}</th><th style="text-align:right">${E(T('set_tab_order'))}</th></tr>
             ${tabRows}
           </table>
         </div>
@@ -174,6 +181,27 @@
         if (!S().tabMeta[id].icon && !S().tabMeta[id].label) delete S().tabMeta[id];
       },
       tabreset: el => { delete S().tabMeta[el.dataset.id]; },
+      tabvis: el => {
+        const id = el.dataset.id;
+        if (id === 'settings') return false;
+        const h = (S().hiddenTabs || []).filter(x => x !== id);
+        if (!el.checked) h.push(id);
+        S().hiddenTabs = h;
+      },
+      tabup: el => {
+        const ids = (A.orderedMods ? A.orderedMods() : Object.values(A.mods)).map(m => m.id);
+        const i = Number(el.dataset.i);
+        if (i <= 0) return false;
+        [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
+        S().tabOrder = ids;
+      },
+      tabdown: el => {
+        const ids = (A.orderedMods ? A.orderedMods() : Object.values(A.mods)).map(m => m.id);
+        const i = Number(el.dataset.i);
+        if (i < 0 || i >= ids.length - 1) return false;
+        [ids[i], ids[i + 1]] = [ids[i + 1], ids[i]];
+        S().tabOrder = ids;
+      },
       bknow: () => { A.backups.push('manual'); A.toast(T('set_snapshot_ok')); A.render(); return false; },
       bkdl: el => { A.backups.download(el.dataset.id); return false; },
       bkres: el => {

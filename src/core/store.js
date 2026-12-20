@@ -15,20 +15,20 @@ window.A = window.A || { mods: {}, util: {} };
   function defaults() {
     return {
       v: 3, appVersion: APP_VERSION, owner: 'Gia Hưng', updatedAt: 0,
-      lang: 'vi', theme: 'light', accent: '', tabMeta: {},
+      lang: 'vi', theme: 'light', accent: '', tabMeta: {}, tabOrder: [], hiddenTabs: [],
       tab: 'home', month: today().slice(0, 7),
       wallets: [
         { id: 'bank', name: 'Ngân hàng', initialBalance: 0 },
         { id: 'momo', name: 'MoMo', initialBalance: 0 },
         { id: 'cash', name: 'Tiền mặt', initialBalance: 0 }
       ],
-      transactions: [], monthlyBudgets: {}, subscriptions: [], debts: [], transfers: [],
+      transactions: [], monthlyBudgets: {}, catBudgets: {}, customCats: [], hiddenCats: [], subscriptions: [], debts: [], transfers: [],
       rates: { school: 50000, club: 200000, sub: 80000, ta: 25000 },
       monthlyExtras: {}, timesheet: {}, goals: [],
       gym: {
         plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
         logs: {}, body: [], goal: 3,
-        customTypes: [], templates: {},
+        customTypes: [], hiddenTypes: [], templates: {},
         stepTarget: 8000, waterTarget: 2500, daily: {}
       },
       es: { cards: {}, done: {}, daily: 10, streak: 0, last: '', xp: 0, history: {} },
@@ -43,8 +43,14 @@ window.A = window.A || { mods: {}, util: {} };
     if (!m.gym.plan) m.gym.plan = base.gym.plan;
     if (!m.gym.daily) m.gym.daily = {};
     if (!m.gym.customTypes) m.gym.customTypes = [];
+    if (!m.gym.hiddenTypes) m.gym.hiddenTypes = [];
     if (!m.gym.templates) m.gym.templates = {};
     if (!m.tabMeta || typeof m.tabMeta !== 'object') m.tabMeta = {};
+    if (!Array.isArray(m.tabOrder)) m.tabOrder = [];
+    if (!Array.isArray(m.hiddenTabs)) m.hiddenTabs = [];
+    if (!Array.isArray(m.customCats)) m.customCats = [];
+    if (!Array.isArray(m.hiddenCats)) m.hiddenCats = [];
+    if (!m.catBudgets || typeof m.catBudgets !== 'object') m.catBudgets = {};
     m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;
     return m;

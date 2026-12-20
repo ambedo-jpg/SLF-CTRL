@@ -104,7 +104,22 @@
   };
 
   const mod = () => A.mods[A.state.tab] || A.mods.home;
-  const list = () => Object.values(A.mods).sort((a, b) => a.order - b.order);
+  const list = () => {
+    const order = (A.state && A.state.tabOrder) || [];
+    const arr = Object.values(A.mods);
+    return arr.sort((a, b) => {
+      const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+      if (ia !== -1 || ib !== -1) {
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      }
+      return a.order - b.order;
+    });
+  };
+  const isTabVisible = id => id === 'settings' || !((A.state && A.state.hiddenTabs) || []).includes(id);
+  A.orderedMods = list;
+  A.isTabVisible = isTabVisible;
 
   A.tabInfo = m => {
     const custom = (A.state.tabMeta && A.state.tabMeta[m.id]) || {};
@@ -170,8 +185,16 @@
     const cur = mod();
     const curInfo = A.tabInfo(cur);
     const fk = focusKey(document.activeElement);
+    const appEl = $('#app');
+    if (appEl) appEl.classList.toggle('side-collapsed', !!ui.sideCollapsed);
+    const menuBtn = $('#menu');
+    if (menuBtn) {
+      menuBtn.setAttribute('aria-label', A.t('side_toggle'));
+      menuBtn.title = A.t('side_toggle');
+      menuBtn.setAttribute('aria-expanded', String(!ui.sideCollapsed));
+    }
     $('#side .items-wrap').innerHTML = GROUPS.map(g => {
-      const items = list().filter(m => m.group === g.id);
+      const items = list().filter(m => m.group === g.id && isTabVisible(m.id));
       if (!items.length) return '';
       const closed = !!ui.closedGroups[g.id];
       return `<button type="button" class="grp ${closed ? 'closed' : ''}" data-grp="${g.id}" aria-expanded="${!closed}"><span>${E(A.t(g.key))}</span><span aria-hidden="true">${closed ? '+' : '–'}</span></button>
@@ -180,9 +203,9 @@
         return `<button class="nav ${on ? 'on' : ''}" data-go="${m.id}" ${on ? 'aria-current="page"' : ''}><span class="ico">${A.tabIcon(m)}</span><span class="lbl">${E(ti.label)}</span></button>`;
       }).join('')}</div>`;
     }).join('');
-    $('#bottom').innerHTML = ['home', 'finance', 'gym', 'timesheet', 'settings'].filter(id => A.mods[id]).map(id => {
-      const ti = A.tabInfo(A.mods[id]), on = id === cur.id;
-      return `<button class="${on ? 'on' : ''}" data-go="${id}" ${on ? 'aria-current="page"' : ''}><span>${A.tabIcon(A.mods[id], 20)}</span><b>${E(ti.short)}</b></button>`;
+    $('#bottom').innerHTML = list().filter(m => ['home', 'finance', 'gym', 'timesheet', 'settings'].includes(m.id) && isTabVisible(m.id)).slice(0, 5).map(m => {
+      const ti = A.tabInfo(m), on = m.id === cur.id;
+      return `<button class="${on ? 'on' : ''}" data-go="${m.id}" ${on ? 'aria-current="page"' : ''}><span>${A.tabIcon(m, 20)}</span><b>${E(ti.short)}</b></button>`;
     }).join('');
     $('#title').textContent = curInfo.label;
     const sub = typeof cur.subtitle === 'function' ? cur.subtitle() : (cur.subKey ? A.t(cur.subKey) : (cur.subtitle || ''));
@@ -217,7 +240,14 @@
     if (g) { ui.closedGroups[g.dataset.grp] = !ui.closedGroups[g.dataset.grp]; A.saveUI(); return A.render(); }
     const go = e.target.closest('[data-go]');
     if (go) { closePalette(); return A.go(go.dataset.go); }
-    if (e.target.closest('#menu')) return $('#side').classList.toggle('open');
+    if (e.target.closest('#menu')) {
+      if (window.innerWidth <= 780) return $('#side').classList.toggle('open');
+      ui.sideCollapsed = !ui.sideCollapsed;
+      A.saveUI();
+      $('#app').classList.toggle('side-collapsed', ui.sideCollapsed);
+      const mb = $('#menu'); if (mb) mb.setAttribute('aria-expanded', String(!ui.sideCollapsed));
+      return;
+    }
     if (e.target.closest('#side-backdrop')) return $('#side').classList.remove('open');
     if (e.target.closest('#lang-btn')) {
       A.state.lang = A.lang() === 'vi' ? 'en' : 'vi';
