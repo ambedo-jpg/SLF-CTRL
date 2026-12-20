@@ -224,12 +224,13 @@
     root.style.setProperty('--r', `${Math.max(6, Math.min(24, Number(o.radius) || 14))}px`);
 
     let img = 'none';
+    const absUrl = p => { try { return new URL(p, document.baseURI).href; } catch (_) { return p; } };
     if (on) {
       if (o.bg === 'upload' && customBgUrl) img = `url("${customBgUrl}")`;
       else if (o.bg === 'url' && o.bgUrl) img = `url("${o.bgUrl.replace(/"/g, '\\"')}")`;
       else if (o.bg === 'none') img = 'none';
-      else if (BG_PRESETS[o.bg]) img = `url("${BG_PRESETS[o.bg]}")`;
-      else img = `url("${BG_PRESETS.ghibli}")`;
+      else if (BG_PRESETS[o.bg]) img = `url("${absUrl(BG_PRESETS[o.bg])}")`;
+      else img = `url("${absUrl(BG_PRESETS.ghibli)}")`;
     }
     root.style.setProperty('--bg-image', img);
     root.classList.toggle('no-bg-img', !on || img === 'none');
