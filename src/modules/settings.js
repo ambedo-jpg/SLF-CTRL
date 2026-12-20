@@ -1,5 +1,41 @@
 (function (A) {
-  const U = A.util, S = () => A.state, E = U.esc, T = A.t;
+  const U = A.util, S = () => A.state, E = U.esc;
+  const FB = {
+    vi: {
+      set_glass: 'Giao diện kính mờ & hình nền', set_glass_desc: 'Bật hiệu ứng kính mờ xuyên thấu trên nền hình vẽ thiên nhiên thư giãn.',
+      gl_bg_lbl: 'Chọn hình nền', gl_bg_ghibli: 'Rừng màu nước', gl_bg_hills: 'Đồi thông sương',
+      gl_bg_night: 'Rừng đêm đom đóm', gl_bg_photo: 'Ảnh tán rừng', gl_bg_none: 'Không hình',
+      gl_bg_custom: 'Ảnh đã tải', gl_upload_btn: 'Tải ảnh từ máy', gl_url_ph: 'Hoặc dán link ảnh (https://…)',
+      gl_url_apply: 'Dùng link', gl_remove_img: 'Gỡ ảnh',
+      gl_opacity: 'Độ đặc của kính', gl_blur: 'Độ mờ kính',
+      gl_sat: 'Độ rực màu kính', gl_dim: 'Độ phủ làm dịu nền',
+      gl_bg_blur: 'Làm mờ hậu cảnh', gl_radius: 'Độ bo góc thẻ',
+      gl_pre_ultra: 'Trong suốt', gl_pre_bal: 'Cân bằng', gl_pre_clear: 'Dễ đọc', gl_pre_reset: 'Mặc định',
+      gl_img_saved: 'Đã lưu hình nền riêng', gl_img_err: 'Không đọc được ảnh', gl_img_removed: 'Đã gỡ hình nền riêng',
+      set_tab_show: 'Hiện', set_tab_order: 'Thứ tự'
+    },
+    en: {
+      set_glass: 'Frosted glass UI & wallpaper', set_glass_desc: 'Enable translucent glass cards over serene nature illustrations.',
+      gl_bg_lbl: 'Choose background', gl_bg_ghibli: 'Watercolor Forest', gl_bg_hills: 'Misty Pine Hills',
+      gl_bg_night: 'Night Fireflies', gl_bg_photo: 'Canopy Photo', gl_bg_none: 'Solid / None',
+      gl_bg_custom: 'Uploaded', gl_upload_btn: 'Upload image', gl_url_ph: 'Or paste image URL (https://…)',
+      gl_url_apply: 'Use URL', gl_remove_img: 'Remove',
+      gl_opacity: 'Glass opacity', gl_blur: 'Glass blur',
+      gl_sat: 'Glass saturation', gl_dim: 'Background dim overlay',
+      gl_bg_blur: 'Background blur', gl_radius: 'Card roundness',
+      gl_pre_ultra: 'Ultra glass', gl_pre_bal: 'Balanced', gl_pre_clear: 'High clarity', gl_pre_reset: 'Reset',
+      gl_img_saved: 'Custom wallpaper saved', gl_img_err: 'Could not load image', gl_img_removed: 'Custom wallpaper removed',
+      set_tab_show: 'Show', set_tab_order: 'Order'
+    }
+  };
+  const T = (key, ...args) => {
+    const val = A.t ? A.t(key, ...args) : key;
+    if (val !== key) return val;
+    const l = (A.lang && A.lang() === 'en') ? 'en' : 'vi';
+    const f = (FB[l] && FB[l][key] !== undefined) ? FB[l][key] : (FB.vi[key] !== undefined ? FB.vi[key] : key);
+    if (typeof f !== 'string') return f;
+    return f.replace(/\{(\d+)\}/g, (_, i) => args[i] !== undefined ? args[i] : '');
+  };
 
   function fmtTime(ts) {
     const d = new Date(ts);
