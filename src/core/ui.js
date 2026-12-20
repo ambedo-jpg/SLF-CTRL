@@ -33,6 +33,7 @@
     dumbbell: '<path d="M6 5v14M18 5v14M3 8v8M21 8v8M6 12h12"/>',
     languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
     book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    pen: '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
     sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
     droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -49,7 +50,7 @@
     x: '<path d="M18 6 6 18M6 6l12 12"/>'
   };
   A.svg = (name, size) => `<svg class="i" width="${size || 18}" height="${size || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
-  const MOD_ICON = { home: 'home', finance: 'wallet', timesheet: 'calendar', goals: 'target', gym: 'dumbbell', spanish: 'languages', toeic: 'book', settings: 'sliders' };
+  const MOD_ICON = { home: 'home', finance: 'wallet', timesheet: 'calendar', goals: 'target', diary: 'pen', gym: 'dumbbell', spanish: 'languages', toeic: 'book', settings: 'sliders' };
 
   // ---- Device-local UI prefs (not synced) ----
   const UI_KEY = 'ambedo_ui';

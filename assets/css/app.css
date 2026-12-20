@@ -522,6 +522,169 @@ svg.i { display: block; flex-shrink: 0; }
 .type-chip > button.del { padding: 0 6px; color: var(--mute); font-weight: 700; }
 .type-chip > button.del:hover { color: var(--bad); }
 
+/* Diary */
+.diary-prompt {
+  padding: 10px 12px; border-radius: 9px; margin-bottom: 10px;
+  background: var(--accbg); border-left: 3px solid var(--acc);
+  font-size: 13px; font-style: italic; font-weight: 600; color: var(--text);
+}
+.mood-row {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.mood-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--bg);
+  cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text);
+  transition: border-color 0.12s, background 0.12s;
+}
+.mood-btn:hover { border-color: var(--acc); }
+.mood-btn.on { border-color: var(--acc); background: var(--accbg); color: var(--acc); font-weight: 700; }
+.mood-btn small { font-size: 12px; }
+.diary-area {
+  width: 100%; min-height: 150px; line-height: 1.7; font-size: 14.5px;
+  background: var(--bg); padding: 12px 14px;
+}
+.diary-month {
+  font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--mute); margin: 18px 2px 8px;
+}
+.diary-entry { padding: 18px 20px; }
+.diary-title {
+  font-size: 17px; font-weight: 800; letter-spacing: -0.015em; margin: 2px 0 8px; line-height: 1.3;
+}
+.diary-body {
+  font-size: 14.5px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere;
+  color: var(--text);
+}
+.diary-mood-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+  background: var(--bg); border: 1px solid var(--line); color: var(--text);
+}
+.diary-tag {
+  border: 1px solid var(--line); background: var(--bg); color: var(--acc);
+  border-radius: 99px; padding: 2px 9px; font-size: 11.5px; font-weight: 700;
+  cursor: pointer; transition: border-color 0.12s, background 0.12s;
+}
+.diary-tag:hover { border-color: var(--acc); background: var(--accbg); }
+.diary-player { margin-top: 12px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.diary-player iframe { width: 100%; border: 0; display: block; }
+.diary-otd { border-left: 3px solid var(--acc); background: var(--panel); }
+
+/* Diary paper styles & typography */
+.diary-stylebar { padding: 12px 14px; }
+.diary-entry, .diary-composer { --diary-fs: 16px; }
+.diary-entry .diary-body, .diary-composer .diary-area { font-size: var(--diary-fs); }
+.diary-entry .diary-title { font-size: calc(var(--diary-fs) + 3px); }
+
+.dfont-default { font-family: "Be Vietnam Pro", Inter, system-ui, sans-serif; }
+.dfont-patrick { font-family: "Patrick Hand", "Be Vietnam Pro", cursive, sans-serif; letter-spacing: 0.01em; }
+.dfont-dancing { font-family: "Dancing Script", "Be Vietnam Pro", cursive; }
+.dfont-lora { font-family: "Lora", Georgia, serif; }
+.dfont-mono { font-family: "Courier Prime", ui-monospace, monospace; }
+.dfont-custom { font-family: "AmbedoCustomHandwriting", "Patrick Hand", "Be Vietnam Pro", cursive, sans-serif; }
+
+/* Light mode paper surfaces */
+.paper-lined {
+  background-color: #fffdf7;
+  background-image:
+    linear-gradient(90deg, transparent 34px, rgba(220, 68, 55, 0.28) 34px, rgba(220, 68, 55, 0.28) 35px, transparent 35px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(96, 125, 168, 0.22) 27px, rgba(96, 125, 168, 0.22) 28px);
+  border-color: #ded6c1;
+  color: #1f1b16;
+  padding-left: 48px !important;
+  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.12);
+}
+.paper-lined .diary-area { background: transparent; border-color: rgba(96, 125, 168, 0.28); line-height: 28px; color: #1f1b16; }
+.paper-lined .diary-body { line-height: 28px; color: #1f1b16; }
+
+.paper-grid {
+  background-color: #fcfcfa;
+  background-image:
+    linear-gradient(rgba(96, 125, 168, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(96, 125, 168, 0.16) 1px, transparent 1px);
+  background-size: 22px 22px;
+  border-color: #cfd5df;
+  color: #181a1f;
+  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.1);
+}
+.paper-grid .diary-area { background: transparent; color: #181a1f; }
+.paper-grid .diary-body { color: #181a1f; }
+
+.paper-dot {
+  background-color: #fffef9;
+  background-image: radial-gradient(rgba(100, 110, 128, 0.38) 1.15px, transparent 1.15px);
+  background-size: 20px 20px;
+  border-color: #dcd6c8;
+  color: #1b1915;
+  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.1);
+}
+.paper-dot .diary-area { background: transparent; color: #1b1915; }
+.paper-dot .diary-body { color: #1b1915; }
+
+.paper-vintage {
+  background-color: #f4e9d2;
+  background-image:
+    radial-gradient(ellipse at top left, rgba(160, 120, 60, 0.12), transparent 60%),
+    radial-gradient(ellipse at bottom right, rgba(140, 95, 45, 0.14), transparent 60%);
+  border-color: #cdb894;
+  color: #2b2116;
+  box-shadow: inset 0 0 28px rgba(140, 100, 50, 0.12), 0 3px 12px -4px rgba(60, 40, 15, 0.18);
+}
+.paper-vintage .diary-area { background: rgba(255, 250, 238, 0.45); border-color: #bfa67e; color: #2b2116; }
+.paper-vintage .diary-body, .paper-vintage .diary-title { color: #2b2116; }
+.paper-vintage .sub { color: #665239; }
+.paper-lined .sub, .paper-grid .sub, .paper-dot .sub { color: #525965; }
+
+/* Dark mode paper adaptations */
+:root.dark .paper-lined, :root[data-theme="midnight"] .paper-lined, :root[data-theme="forest"] .paper-lined, :root[data-theme="sunset"] .paper-lined {
+  background-color: #16181f;
+  background-image:
+    linear-gradient(90deg, transparent 34px, rgba(248, 113, 113, 0.28) 34px, rgba(248, 113, 113, 0.28) 35px, transparent 35px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(148, 163, 184, 0.16) 27px, rgba(148, 163, 184, 0.16) 28px);
+  border-color: #2e3442;
+  color: #f4f4f6;
+}
+:root.dark .paper-lined .diary-body, :root.dark .paper-lined .diary-area,
+:root[data-theme="midnight"] .paper-lined .diary-body, :root[data-theme="forest"] .paper-lined .diary-body, :root[data-theme="sunset"] .paper-lined .diary-body { color: #f4f4f6; }
+
+:root.dark .paper-grid, :root[data-theme="midnight"] .paper-grid, :root[data-theme="forest"] .paper-grid, :root[data-theme="sunset"] .paper-grid {
+  background-color: #14171d;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.13) 1px, transparent 1px);
+  border-color: #2e3442;
+  color: #f4f4f6;
+}
+:root.dark .paper-grid .diary-body, :root.dark .paper-grid .diary-area,
+:root[data-theme="midnight"] .paper-grid .diary-body, :root[data-theme="forest"] .paper-grid .diary-body, :root[data-theme="sunset"] .paper-grid .diary-body { color: #f4f4f6; }
+
+:root.dark .paper-dot, :root[data-theme="midnight"] .paper-dot, :root[data-theme="forest"] .paper-dot, :root[data-theme="sunset"] .paper-dot {
+  background-color: #15171c;
+  background-image: radial-gradient(rgba(203, 213, 225, 0.25) 1.15px, transparent 1.15px);
+  border-color: #2f333f;
+  color: #f4f4f6;
+}
+:root.dark .paper-dot .diary-body, :root.dark .paper-dot .diary-area,
+:root[data-theme="midnight"] .paper-dot .diary-body, :root[data-theme="forest"] .paper-dot .diary-body, :root[data-theme="sunset"] .paper-dot .diary-body { color: #f4f4f6; }
+
+:root.dark .paper-vintage, :root[data-theme="midnight"] .paper-vintage, :root[data-theme="forest"] .paper-vintage, :root[data-theme="sunset"] .paper-vintage {
+  background-color: #221c16;
+  background-image:
+    radial-gradient(ellipse at top left, rgba(217, 165, 95, 0.1), transparent 60%),
+    radial-gradient(ellipse at bottom right, rgba(180, 125, 65, 0.1), transparent 60%);
+  border-color: #4a3c2c;
+  color: #f5ebd9;
+}
+:root.dark .paper-vintage .diary-body, :root.dark .paper-vintage .diary-title, :root.dark .paper-vintage .diary-area,
+:root[data-theme="midnight"] .paper-vintage .diary-body, :root[data-theme="forest"] .paper-vintage .diary-body, :root[data-theme="sunset"] .paper-vintage .diary-body { color: #f5ebd9; }
+:root.dark .paper-vintage .sub, :root.dark .paper-lined .sub, :root.dark .paper-grid .sub, :root.dark .paper-dot .sub { color: #b7b4ad; }
+
+@media (max-width: 520px) {
+  .paper-lined { padding-left: 26px !important; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(96, 125, 168, 0.22) 27px, rgba(96, 125, 168, 0.22) 28px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

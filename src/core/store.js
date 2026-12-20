@@ -24,7 +24,8 @@ window.A = window.A || { mods: {}, util: {} };
       ],
       transactions: [], monthlyBudgets: {}, catBudgets: {}, customCats: [], hiddenCats: [], subscriptions: [], debts: [], transfers: [],
       rates: { school: 50000, club: 200000, sub: 80000, ta: 25000 },
-      monthlyExtras: {}, timesheet: {}, goals: [],
+      monthlyExtras: {}, timesheet: {}, goals: [], diary: [],
+      diaryPrefs: { paper: 'lined', font: 'patrick', fontSize: 16 },
       gym: {
         plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
         logs: {}, body: [], goal: 3,
@@ -51,6 +52,8 @@ window.A = window.A || { mods: {}, util: {} };
     if (!Array.isArray(m.customCats)) m.customCats = [];
     if (!Array.isArray(m.hiddenCats)) m.hiddenCats = [];
     if (!m.catBudgets || typeof m.catBudgets !== 'object') m.catBudgets = {};
+    if (!Array.isArray(m.diary)) m.diary = [];
+    m.diaryPrefs = Object.assign({ paper: 'lined', font: 'patrick', fontSize: 16 }, (raw && raw.diaryPrefs) || {});
     m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;
     return m;
