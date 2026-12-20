@@ -126,8 +126,11 @@
     const custom = (A.state.tabMeta && A.state.tabMeta[m.id]) || {};
     const defLabel = A.t('tab_' + m.id);
     const defShort = A.t('tab_' + m.id + '_s');
-    const label = (custom.label && custom.label.trim()) || (defLabel !== 'tab_' + m.id ? defLabel : m.label);
-    const short = (custom.label && custom.label.trim()) || (defShort !== 'tab_' + m.id + '_s' ? defShort : (m.short || label));
+    const en = A.lang() === 'en';
+    const fallbackLabel = (en && m.labelEn) ? m.labelEn : m.label;
+    const fallbackShort = (en && m.shortEn) ? m.shortEn : (m.short || fallbackLabel);
+    const label = (custom.label && custom.label.trim()) || (defLabel !== 'tab_' + m.id ? defLabel : fallbackLabel);
+    const short = (custom.label && custom.label.trim()) || (defShort !== 'tab_' + m.id + '_s' ? defShort : fallbackShort);
     const icon = (custom.icon && custom.icon.trim()) || m.icon;
     return { icon, label, short };
   };

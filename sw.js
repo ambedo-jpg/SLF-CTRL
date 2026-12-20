@@ -1,6 +1,6 @@
-﻿// Service Worker — Ambedo (v3.2.0)
-// Stale-while-revalidate for the app shell: opens instantly (even offline), refreshes files in the background.
-const CACHE_NAME = 'ambedo-v3.5.0';
+﻿// Service Worker — Ambedo (v3.5.1)
+// Network-first for the app shell so JS/CSS/i18n always update together; falls back to cache offline.
+const CACHE_NAME = 'ambedo-v3.5.1';
 const ASSETS = ['./', './index.html', './manifest.json', './assets/css/app.css', './assets/icons/logo-orange.svg',
   './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './src/core/i18n.js', './src/core/store.js', './src/core/ui.js', './src/core/sync.js', './src/data/spanish.js', './src/data/toeic.js',
@@ -20,12 +20,13 @@ self.addEventListener('fetch', e => {
   // Only the app's own files and Google Fonts. Never cache GitHub API (sync must always be live).
   if (url.origin !== location.origin && !FONT_HOSTS.includes(url.hostname)) return;
   e.respondWith(caches.open(CACHE_NAME).then(async cache => {
-    const cached = await cache.match(req, { ignoreSearch: url.origin === location.origin });
-    const fresh = fetch(req).then(res => {
-      if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
-      return res;
-    }).catch(() => cached || Response.error());
-    if (cached) { e.waitUntil(fresh); return cached; }
-    return fresh;
+    try {
+      const fresh = await fetch(req);
+      if (fresh && (fresh.ok || fresh.type === 'opaque')) cache.put(req, fresh.clone());
+      return fresh;
+    } catch (_) {
+      const cached = await cache.match(req, { ignoreSearch: url.origin === location.origin });
+      return cached || Response.error();
+    }
   }));
 });

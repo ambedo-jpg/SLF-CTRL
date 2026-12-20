@@ -1,5 +1,67 @@
 (function (A) {
-  const U = A.util, S = () => A.state, E = U.esc, T = A.t;
+  const U = A.util, S = () => A.state, E = U.esc;
+  const FB = {
+    vi: {
+      dry_write: 'Viết nhật ký', dry_edit: 'Sửa bài viết', dry_title_ph: 'Tiêu đề (tùy chọn)…',
+      dry_body_ph: 'Hôm nay của bạn thế nào? Viết tự do những gì bạn đang nghĩ…',
+      dry_tags_ph: 'Tag (vd: suyngam, nhac, banbe)', dry_music_ph: 'Link nhạc Spotify / YouTube (tùy chọn)',
+      dry_prompt_btn: 'Gợi ý viết', dry_save_btn: 'Lưu trang này', dry_cancel: 'Hủy',
+      dry_search_ph: 'Tìm trong nhật ký…', dry_all_moods: 'Mọi tâm trạng', dry_fav_only: 'Yêu thích',
+      dry_all_tags: 'Mọi tag', dry_sort_new: 'Mới nhất', dry_sort_old: 'Cũ nhất',
+      dry_random: 'Đọc ngẫu nhiên', dry_export_md: 'Xuất Markdown',
+      dry_entries: 'Trang viết', dry_streak: 'Chuỗi viết', dry_words: 'Tổng số từ', dry_favs: 'Yêu thích',
+      dry_empty: 'Chưa có trang nhật ký nào. Bắt đầu viết những dòng đầu tiên của bạn nhé.',
+      dry_no_match: 'Không tìm thấy trang viết phù hợp.',
+      dry_play_music: 'Nghe nhạc đính kèm', dry_hide_music: 'Ẩn trình phát', dry_open_link: 'Mở link ↗',
+      dry_saved: 'Đã lưu trang nhật ký', dry_deleted: 'Đã xóa trang nhật ký', dry_undo: 'Hoàn tác',
+      dry_on_this_day: 'Ngày này năm xưa', dry_words_unit: '{0} từ', dry_read_min: '~{0} phút đọc',
+      dry_open: 'Mở', dry_read_more: 'Đọc tiếp', dry_collapse: 'Thu gọn',
+      dry_clear_filters: 'Xóa bộ lọc', dry_mood_aria: 'Tâm trạng', dry_soundtrack: 'Nhạc đính kèm',
+      dry_font_dec: 'Giảm cỡ chữ', dry_font_inc: 'Tăng cỡ chữ', dry_shortcut_hint: 'Ctrl+Enter để lưu nhanh',
+      dry_style_toggle: 'Giấy & Phông', dry_style_lbl: 'Giấy & Phông chữ', dry_paper_clean: 'Sạch', dry_paper_lined: 'Kẻ ngang',
+      dry_paper_grid: 'Ô ly', dry_paper_dot: 'Chấm bi', dry_paper_vintage: 'Giấy cổ',
+      dry_font_default: 'Mặc định', dry_font_patrick: 'Viết tay gọn', dry_font_dancing: 'Viết tay mềm',
+      dry_font_lora: 'Sách cổ điển', dry_font_mono: 'Máy đánh chữ', dry_font_custom: 'Chữ của tôi',
+      dry_upload_font: 'Nạp font riêng (.ttf/.woff2)', dry_font_loaded: 'Đã nạp font viết tay riêng',
+      dry_font_err: 'File font không hợp lệ', dry_font_removed: 'Đã gỡ font riêng',
+      dry_moods: ['Bình yên', 'Vui', 'Hào hứng', 'Suy tư', 'Biết ơn', 'Mệt', 'Buồn', 'Xúc động'],
+      dry_prompts: ['Hôm nay có khoảnh khắc nhỏ nào làm bạn thấy dễ chịu?']
+    },
+    en: {
+      dry_write: 'Write entry', dry_edit: 'Edit entry', dry_title_ph: 'Title (optional)…',
+      dry_body_ph: 'How was your day? Write freely whatever is on your mind…',
+      dry_tags_ph: 'Tags (e.g. reflection, music, friends)', dry_music_ph: 'Spotify / YouTube link (optional)',
+      dry_prompt_btn: 'Writing prompt', dry_save_btn: 'Save entry', dry_cancel: 'Cancel',
+      dry_search_ph: 'Search diary…', dry_all_moods: 'All moods', dry_fav_only: 'Favorites',
+      dry_all_tags: 'All tags', dry_sort_new: 'Newest', dry_sort_old: 'Oldest',
+      dry_random: 'Random entry', dry_export_md: 'Export Markdown',
+      dry_entries: 'Entries', dry_streak: 'Streak', dry_words: 'Total words', dry_favs: 'Favorites',
+      dry_empty: 'No diary entries yet. Start writing your first page.',
+      dry_no_match: 'No matching entries.',
+      dry_play_music: 'Play soundtrack', dry_hide_music: 'Hide player', dry_open_link: 'Open link ↗',
+      dry_saved: 'Diary entry saved', dry_deleted: 'Entry deleted', dry_undo: 'Undo',
+      dry_on_this_day: 'On this day', dry_words_unit: '{0} words', dry_read_min: '~{0} min read',
+      dry_open: 'Open', dry_read_more: 'Read more', dry_collapse: 'Show less',
+      dry_clear_filters: 'Clear filters', dry_mood_aria: 'Mood', dry_soundtrack: 'Soundtrack',
+      dry_font_dec: 'Decrease font size', dry_font_inc: 'Increase font size', dry_shortcut_hint: 'Ctrl+Enter to save',
+      dry_style_toggle: 'Paper & Font', dry_style_lbl: 'Paper & Font', dry_paper_clean: 'Clean', dry_paper_lined: 'Lined',
+      dry_paper_grid: 'Grid', dry_paper_dot: 'Dot grid', dry_paper_vintage: 'Vintage',
+      dry_font_default: 'Default', dry_font_patrick: 'Handwriting (neat)', dry_font_dancing: 'Handwriting (script)',
+      dry_font_lora: 'Classic serif', dry_font_mono: 'Typewriter', dry_font_custom: 'My handwriting',
+      dry_upload_font: 'Load custom font (.ttf/.woff2)', dry_font_loaded: 'Custom handwriting font loaded',
+      dry_font_err: 'Invalid font file', dry_font_removed: 'Custom font removed',
+      dry_moods: ['Calm', 'Happy', 'Excited', 'Thoughtful', 'Grateful', 'Tired', 'Sad', 'Moved'],
+      dry_prompts: ['What small moment today brought you comfort or peace?']
+    }
+  };
+  const T = (key, ...args) => {
+    const val = A.t ? A.t(key, ...args) : key;
+    if (val !== key) return val;
+    const l = (A.lang && A.lang() === 'en') ? 'en' : 'vi';
+    const f = (FB[l] && FB[l][key] !== undefined) ? FB[l][key] : (FB.vi[key] !== undefined ? FB.vi[key] : key);
+    if (typeof f !== 'string') return f;
+    return f.replace(/\{(\d+)\}/g, (_, i) => args[i] !== undefined ? args[i] : '');
+  };
   const MOODS = ['😌', '😊', '🔥', '🤔', '✨', '🥱', '😔', '🥺'];
   const PAPERS = ['clean', 'lined', 'grid', 'dot', 'vintage'];
   const FONTS = ['default', 'patrick', 'dancing', 'lora', 'mono', 'custom'];
@@ -122,10 +184,11 @@
   }
 
   const mod = A.mods.diary = {
-    id: 'diary', group: 'main', order: 5, icon: '📝', label: 'Nhật ký', short: 'Nhật ký',
+    id: 'diary', group: 'main', order: 5, icon: '📝',
+    label: 'Nhật ký', short: 'Nhật ký', labelEn: 'Diary', shortEn: 'Diary',
     subKey: 'sub_diary', keys: 'diary journal nhật ký viết note tâm trạng nhạc',
     moodFilter: -1, tagFilter: '', favOnly: false, search: '', sort: 'new',
-    composing: false, editId: '', draftMood: 0, promptIdx: 0,
+    composing: false, editId: '', draftMood: 0, promptIdx: 0, showStyle: false,
     openMusic: {}, expanded: {},
 
     render() {
@@ -153,14 +216,15 @@
         <div class="card"><div class="sub">${E(T('dry_words'))}</div><div class="big num">${totalWords.toLocaleString('vi-VN')}</div></div>
       </div>`;
 
-      // Paper & Font customization bar
-      const styleBar = `<div class="card diary-stylebar">
+      // Paper & Font customization bar (collapsible to keep diary clean)
+      const styleBar = mod.showStyle ? `<div class="card diary-stylebar">
         <div class="row sp" style="gap:8px;margin-bottom:8px">
           <span class="sub"><b>${E(T('dry_style_lbl'))}</b></span>
           <div class="row" style="gap:4px">
-            <button type="button" class="btn s icon-btn" data-act="dfsdown" title="A−" aria-label="Decrease font size">A−</button>
+            <button type="button" class="btn s icon-btn" data-act="dfsdown" title="${E(T('dry_font_dec'))}" aria-label="${E(T('dry_font_dec'))}">A−</button>
             <span class="sub num" style="min-width:34px;text-align:center">${fs}px</span>
-            <button type="button" class="btn s icon-btn" data-act="dfsup" title="A+" aria-label="Increase font size">A+</button>
+            <button type="button" class="btn s icon-btn" data-act="dfsup" title="${E(T('dry_font_inc'))}" aria-label="${E(T('dry_font_inc'))}">A+</button>
+            <button type="button" class="btn s icon-btn" data-act="dtogglestyle" title="${E(T('close'))}" aria-label="${E(T('close'))}">✕</button>
           </div>
         </div>
         <div class="row sp" style="gap:8px">
@@ -178,7 +242,7 @@
             ${customFontLoaded ? `<button type="button" class="btn s icon-btn danger" data-act="dremfont" title="${E(T('del'))}" aria-label="${E(T('del'))}">✕</button>` : ''}
           </div>
         </div>
-      </div>`;
+      </div>` : '';
 
       // Composer / Editor
       const editing = mod.editId ? entries.find(e => e.id === mod.editId) : null;
@@ -191,6 +255,7 @@
           <div class="row sp" style="margin-bottom:10px">
             <h2 style="margin:0">${E(editing ? T('dry_edit') : T('dry_write'))}</h2>
             <div class="row" style="gap:6px">
+              <button type="button" class="btn s ${mod.showStyle ? 'on' : ''}" data-act="dtogglestyle">🎨 ${E(T('dry_style_toggle'))}</button>
               <button type="button" class="btn s" data-act="dprompt">💡 ${E(T('dry_prompt_btn'))}</button>
               <button type="button" class="btn s" data-act="dcancel">${E(T('dry_cancel'))}</button>
             </div>
@@ -201,13 +266,13 @@
             <input name="title" class="grow" value="${E(editing ? editing.title : '')}" placeholder="${E(T('dry_title_ph'))}">
             <input name="date" type="date" value="${editing ? editing.date : U.today()}" required>
           </div>
-          <div class="mood-row" role="radiogroup" aria-label="Mood">
+          <div class="mood-row" role="radiogroup" aria-label="${E(T('dry_mood_aria'))}">
             ${MOODS.map((em, i) => `
               <button type="button" class="mood-btn ${curMood === i ? 'on' : ''}" data-act="dmood" data-m="${i}" title="${E(moodLabel(i))}">
                 <span>${em}</span><small>${E(moodLabel(i))}</small>
               </button>`).join('')}
           </div>
-          <textarea name="body" class="diary-area ${fontCls}" rows="7" placeholder="${E(T('dry_body_ph'))}" required>${E(editing ? editing.body : '')}</textarea>
+          <textarea name="body" id="dry-body-in" class="diary-area ${fontCls}" rows="7" placeholder="${E(T('dry_body_ph'))}" required>${E(editing ? editing.body : '')}</textarea>
           <div class="row" style="margin-top:8px">
             <input name="tags" class="grow" value="${E(editing ? (editing.tags || []).join(', ') : '')}" placeholder="${E(T('dry_tags_ph'))}">
             <input name="music" class="grow" value="${E(editing ? (editing.music || '') : '')}" placeholder="${E(T('dry_music_ph'))}">
@@ -217,13 +282,17 @@
               <input type="checkbox" name="fav" ${editing && editing.fav ? 'checked' : ''}>
               <span>⭐ ${E(T('dry_fav_only'))}</span>
             </label>
-            <button class="btn p">${E(T('dry_save_btn'))}</button>
+            <div class="row" style="gap:8px">
+              <span class="sub">${E(T('dry_shortcut_hint'))}</span>
+              <button class="btn p">${E(T('dry_save_btn'))}</button>
+            </div>
           </div>
         </form>`;
       } else {
         composer = `<div class="row sp" style="margin-bottom:12px">
           <button class="btn p" data-act="dnew">✍️ ${E(T('dry_write'))}</button>
           <div class="row" style="gap:6px">
+            <button class="btn s ${mod.showStyle ? 'on' : ''}" data-act="dtogglestyle">🎨 ${E(T('dry_style_toggle'))}</button>
             ${entries.length ? `<button class="btn s" data-act="drandom">🎲 ${E(T('dry_random'))}</button>` : ''}
             ${entries.length ? `<button class="btn s" data-act="dexport">${E(T('dry_export_md'))}</button>` : ''}
           </div>
@@ -234,7 +303,7 @@
       const otd = onThisDay && !mod.composing && !editing ? `<div class="card diary-otd">
         <div class="row sp" style="margin-bottom:4px">
           <span class="pct-pill">🕰️ ${E(T('dry_on_this_day'))} · ${E(formatDatePretty(onThisDay.date))}</span>
-          <button class="btn s" data-act="djump" data-id="${onThisDay.id}">${A.lang() === 'en' ? 'Open' : 'Mở'}</button>
+          <button class="btn s" data-act="djump" data-id="${onThisDay.id}">${E(T('dry_open'))}</button>
         </div>
         <b>${MOODS[onThisDay.mood] || ''} ${E(onThisDay.title || formatDatePretty(onThisDay.date))}</b>
         <div class="sub" style="margin-top:2px">${E((onThisDay.body || '').slice(0, 140))}${(onThisDay.body || '').length > 140 ? '…' : ''}</div>
@@ -256,6 +325,7 @@
           <option value="new" ${mod.sort === 'new' ? 'selected' : ''}>${E(T('dry_sort_new'))}</option>
           <option value="old" ${mod.sort === 'old' ? 'selected' : ''}>${E(T('dry_sort_old'))}</option>
         </select>
+        ${(mod.search || mod.moodFilter !== -1 || mod.tagFilter || mod.favOnly) ? `<button type="button" class="btn s" data-act="dclearf">${E(T('dry_clear_filters'))}</button>` : ''}
       </div>`;
 
       // Filtered & grouped timeline
@@ -277,6 +347,7 @@
         lastYm = ym;
         const em = MOODS[e.mood] || '😌';
         const wc = countWords(e.body);
+        const readMin = wc >= 180 ? ` · ${T('dry_read_min', Math.max(1, Math.round(wc / 200)))}` : '';
         const isLong = (e.body || '').length > 360;
         const isExp = !!mod.expanded[e.id] || !isLong;
         const shownBody = isExp ? (e.body || '') : (e.body || '').slice(0, 360) + '…';
@@ -291,7 +362,7 @@
           }
         }
         const playerHtml = mInfo && mInfo.kind !== 'link' && musicOpen
-          ? `<div class="diary-player"><iframe src="${E(mInfo.src)}" height="${mInfo.height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Soundtrack"></iframe></div>`
+          ? `<div class="diary-player"><iframe src="${E(mInfo.src)}" height="${mInfo.height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="${E(T('dry_soundtrack'))}"></iframe></div>`
           : '';
         return `${header}
         <article class="card diary-entry ${paperCls}" style="${styleVar}" id="dry-${e.id}">
@@ -300,7 +371,7 @@
               <div class="row" style="gap:6px;margin-bottom:4px">
                 <span class="diary-mood-pill">${em} ${E(moodLabel(e.mood))}</span>
                 <span class="sub num">${E(formatDatePretty(e.date))}</span>
-                <span class="sub num">· ${E(T('dry_words_unit', wc))}</span>
+                <span class="sub num">· ${E(T('dry_words_unit', wc))}${E(readMin)}</span>
               </div>
               <h3 class="diary-title ${fontCls}">${E(e.title || formatDatePretty(e.date))}</h3>
             </div>
@@ -311,7 +382,7 @@
             </div>
           </div>
           <div class="diary-body ${fontCls}">${E(shownBody)}</div>
-          ${isLong ? `<button type="button" class="btn s" style="margin-top:8px" data-act="dexpand" data-id="${e.id}">${isExp ? 'Thu gọn' : 'Đọc tiếp'}</button>` : ''}
+          ${isLong ? `<button type="button" class="btn s" style="margin-top:8px" data-act="dexpand" data-id="${e.id}">${E(isExp ? T('dry_collapse') : T('dry_read_more'))}</button>` : ''}
           ${playerHtml}
           ${((e.tags || []).length || musicHtml) ? `<div class="row sp" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
             <div class="row" style="gap:5px">${(e.tags || []).map(t => `<button type="button" class="diary-tag" data-act="dtagpick" data-tag="${E(t)}">#${E(t)}</button>`).join('')}</div>
@@ -320,10 +391,27 @@
         </article>`;
       }).join('');
 
-      return `${stats}${styleBar}${composer}${otd}${entries.length ? filterBar : ''}${listHtml || `<div class="card mute ${paperCls}">${E(entries.length ? T('dry_no_match') : T('dry_empty'))}</div>`}`;
+      return `${stats}${composer}${styleBar}${otd}${entries.length ? filterBar : ''}${listHtml || `<div class="card mute ${paperCls}">${E(entries.length ? T('dry_no_match') : T('dry_empty'))}</div>`}`;
+    },
+
+    after() {
+      const ta = document.getElementById('dry-body-in');
+      if (!ta) return;
+      const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.max(160, ta.scrollHeight) + 'px'; };
+      fit();
+      ta.addEventListener('input', fit);
+      ta.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          const form = ta.closest('form');
+          if (form && form.requestSubmit) form.requestSubmit();
+        }
+      });
     },
 
     on: {
+      dtogglestyle: () => { mod.showStyle = !mod.showStyle; },
+      dclearf: () => { mod.search = ''; mod.moodFilter = -1; mod.tagFilter = ''; mod.favOnly = false; },
       dpaper: el => { prefsOf().paper = el.dataset.p; },
       dfont: el => { prefsOf().font = el.value; },
       dfsup: () => { const p = prefsOf(); p.fontSize = Math.min(22, (Number(p.fontSize) || 16) + 1); },
