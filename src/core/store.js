@@ -15,7 +15,7 @@ window.A = window.A || { mods: {}, util: {} };
   function defaults() {
     return {
       v: 3, appVersion: APP_VERSION, owner: 'Gia Hưng', updatedAt: 0,
-      lang: 'vi', theme: 'light', accent: '', tabMeta: {}, tabOrder: [], hiddenTabs: [],
+      lang: 'vi', theme: 'light', accent: '', glass: true, tabMeta: {}, tabOrder: [], hiddenTabs: [],
       tab: 'home', month: today().slice(0, 7),
       wallets: [
         { id: 'bank', name: 'Ngân hàng', initialBalance: 0 },
@@ -24,7 +24,7 @@ window.A = window.A || { mods: {}, util: {} };
       ],
       transactions: [], monthlyBudgets: {}, catBudgets: {}, customCats: [], hiddenCats: [], subscriptions: [], debts: [], transfers: [],
       rates: { school: 50000, club: 200000, sub: 80000, ta: 25000 },
-      monthlyExtras: {}, timesheet: {}, goals: [], diary: [],
+      monthlyExtras: {}, timesheet: {}, goals: [], diary: [], schedule: [], scheduleDone: {},
       diaryPrefs: { paper: 'lined', font: 'patrick', fontSize: 16 },
       gym: {
         plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
@@ -53,6 +53,9 @@ window.A = window.A || { mods: {}, util: {} };
     if (!Array.isArray(m.hiddenCats)) m.hiddenCats = [];
     if (!m.catBudgets || typeof m.catBudgets !== 'object') m.catBudgets = {};
     if (!Array.isArray(m.diary)) m.diary = [];
+    if (!Array.isArray(m.schedule)) m.schedule = [];
+    if (!m.scheduleDone || typeof m.scheduleDone !== 'object') m.scheduleDone = {};
+    if (m.glass === undefined) m.glass = true;
     m.diaryPrefs = Object.assign({ paper: 'lined', font: 'patrick', fontSize: 16 }, (raw && raw.diaryPrefs) || {});
     m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;

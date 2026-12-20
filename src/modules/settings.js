@@ -113,11 +113,15 @@
       <div class="card">
         <h2>${E(T('set_themes'))}</h2>
         <div class="swatches" style="margin-bottom:14px">${themeGrid}</div>
-        <div class="row">
+        <div class="row" style="margin-bottom:12px">
           <span class="sub">${E(T('set_accent'))}:</span>
           <input type="color" value="${E(s.accent || '#ea580c')}" data-chg="accent">
           ${s.accent ? `<button class="btn s" data-act="resetaccent">${E(T('set_accent_auto'))}</button>` : `<span class="sub">${E(T('set_accent_auto'))}</span>`}
         </div>
+        <label class="row sp" style="padding-top:10px;border-top:1px solid var(--line);cursor:pointer">
+          <div><b>${E(T('set_glass'))}</b><div class="sub">${E(T('set_glass_desc'))}</div></div>
+          <input type="checkbox" data-chg="setglass" ${s.glass !== false ? 'checked' : ''}>
+        </label>
       </div>
 
       <div class="card">
@@ -170,6 +174,7 @@
       settheme: el => { S().theme = el.dataset.v; },
       accent: el => { S().accent = el.value; },
       resetaccent: () => { S().accent = ''; },
+      setglass: el => { S().glass = el.checked; },
       tabicon: el => {
         const id = el.dataset.id, v = el.value.trim();
         S().tabMeta[id] = Object.assign({}, S().tabMeta[id], { icon: v });
