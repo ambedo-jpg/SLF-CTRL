@@ -26,7 +26,7 @@ window.A = window.A || { mods: {}, util: {} };
       ],
       transactions: [], monthlyBudgets: {}, catBudgets: {}, customCats: [], hiddenCats: [], subscriptions: [], debts: [], transfers: [],
       rates: { school: 50000, club: 200000, sub: 80000, ta: 25000 },
-      monthlyExtras: {}, timesheet: {}, goals: [], diary: [], schedule: [], scheduleDone: {},
+      monthlyExtras: {}, timesheet: {}, goals: [], diary: [], schedule: [], scheduleDone: {}, schedulePrefs: {},
       diaryPrefs: { paper: 'lined', font: 'patrick', fontSize: 16 },
       gym: {
         plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
@@ -57,6 +57,7 @@ window.A = window.A || { mods: {}, util: {} };
     if (!Array.isArray(m.diary)) m.diary = [];
     if (!Array.isArray(m.schedule)) m.schedule = [];
     if (!m.scheduleDone || typeof m.scheduleDone !== 'object') m.scheduleDone = {};
+    if (!m.schedulePrefs || typeof m.schedulePrefs !== 'object') m.schedulePrefs = {};
     if (m.glass === undefined) m.glass = true;
     m.glassOpts = Object.assign({ bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }, (raw && raw.glassOpts) || {});
     m.diaryPrefs = Object.assign({ paper: 'lined', font: 'patrick', fontSize: 16 }, (raw && raw.diaryPrefs) || {});
