@@ -1771,27 +1771,31 @@ body.bkr-lock { overflow: hidden; }
   position: fixed;
   top: 50%;
   transform: translateY(-50%);
-  width: 38px;
-  height: 76px;
-  border: 0;
+  width: 42px;
+  height: 82px;
+  border: 1px solid var(--r-line);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--r-bar) 72%, transparent);
+  background: color-mix(in srgb, var(--r-bar) 82%, transparent);
   color: var(--r-text);
-  font-size: 28px;
+  font-size: 30px;
   line-height: 1;
   cursor: pointer;
-  z-index: 82;
-  opacity: 0.55;
-  transition: opacity 0.15s, background 0.15s;
+  z-index: 86;
+  pointer-events: auto;
+  opacity: 0.72;
+  transition: opacity 0.15s, background 0.15s, right 0.2s ease;
 }
 .bkr-nav-edge:hover { opacity: 1; background: var(--r-bar); }
-.bkr-nav-edge.prev { left: 10px; }
-.bkr-nav-edge.next { right: 10px; }
-.bkr-overlay.sb-open .bkr-nav-edge.next { right: 320px; }
-.bkr-stage-wrap.is-scroll .bkr-nav-edge { display: none; }
+.bkr-nav-edge:disabled { opacity: 0.22; cursor: default; }
+.bkr-nav-edge.prev { left: 12px; }
+.bkr-nav-edge.next { right: 12px; }
+.bkr-overlay.sb-open .bkr-nav-edge.next { right: 322px; }
+.bkr-overlay.mode-scroll .bkr-nav-edge { display: none; }
 
 /* Reader Sidebar */
 .bkr-sidebar {
+  position: relative;
+  z-index: 84;
   width: 0;
   overflow: hidden;
   border-left: 0 solid var(--r-line);

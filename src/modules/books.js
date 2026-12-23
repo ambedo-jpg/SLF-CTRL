@@ -452,7 +452,7 @@
     ov.innerHTML = `
       <header class="bkr-top">
         <div class="bkr-top-l">
-          <button class="bkr-btn" data-act="close" title="Esc">← ${E(T('bk_back'))}</button>
+          <button type="button" class="bkr-btn" data-bkr="close" title="Esc">← ${E(T('bk_back'))}</button>
           <div class="bkr-title-wrap">
             <div class="bkr-book-title">${E(b.title)}</div>
             <div class="bkr-book-sub">${E(b.author || T('bk_unknown_author'))}</div>
@@ -460,53 +460,53 @@
         </div>
         <div class="bkr-top-c">
           <div class="bkr-seg" role="group">
-            <button class="bkr-seg-btn ${p.viewMode === 'spread' ? 'on' : ''}" data-mode="spread">${E(T('bk_mode_spread'))}</button>
-            <button class="bkr-seg-btn ${p.viewMode === 'single' ? 'on' : ''}" data-mode="single">${E(T('bk_mode_single'))}</button>
-            <button class="bkr-seg-btn ${p.viewMode === 'scroll' ? 'on' : ''}" data-mode="scroll">${E(T('bk_mode_scroll'))}</button>
+            <button type="button" class="bkr-seg-btn ${p.viewMode === 'spread' ? 'on' : ''}" data-mode="spread">${E(T('bk_mode_spread'))}</button>
+            <button type="button" class="bkr-seg-btn ${p.viewMode === 'single' ? 'on' : ''}" data-mode="single">${E(T('bk_mode_single'))}</button>
+            <button type="button" class="bkr-seg-btn ${p.viewMode === 'scroll' ? 'on' : ''}" data-mode="scroll">${E(T('bk_mode_scroll'))}</button>
           </div>
           <div class="bkr-zoom">
-            <button class="bkr-btn icon" data-act="z-out" title="-">−</button>
-            <button class="bkr-btn bkr-fit-lbl" data-act="fit-toggle" id="bkr-zoom-lbl">100%</button>
-            <button class="bkr-btn icon" data-act="z-in" title="+">+</button>
+            <button type="button" class="bkr-btn icon" data-bkr="z-out" title="-">−</button>
+            <button type="button" class="bkr-btn bkr-fit-lbl" data-bkr="fit-toggle" id="bkr-zoom-lbl">100%</button>
+            <button type="button" class="bkr-btn icon" data-bkr="z-in" title="+">+</button>
           </div>
           <div class="bkr-themes">
-            <button class="bkr-th paper ${p.theme === 'paper' ? 'on' : ''}" data-theme="paper" title="${E(T('bk_theme_paper'))}"></button>
-            <button class="bkr-th sepia ${p.theme === 'sepia' ? 'on' : ''}" data-theme="sepia" title="${E(T('bk_theme_sepia'))}"></button>
-            <button class="bkr-th dusk ${p.theme === 'dusk' ? 'on' : ''}" data-theme="dusk" title="${E(T('bk_theme_dusk'))}"></button>
-            <button class="bkr-th night ${p.theme === 'night' ? 'on' : ''}" data-theme="night" title="${E(T('bk_theme_night'))}"></button>
+            <button type="button" class="bkr-th paper ${p.theme === 'paper' ? 'on' : ''}" data-theme="paper" title="${E(T('bk_theme_paper'))}"></button>
+            <button type="button" class="bkr-th sepia ${p.theme === 'sepia' ? 'on' : ''}" data-theme="sepia" title="${E(T('bk_theme_sepia'))}"></button>
+            <button type="button" class="bkr-th dusk ${p.theme === 'dusk' ? 'on' : ''}" data-theme="dusk" title="${E(T('bk_theme_dusk'))}"></button>
+            <button type="button" class="bkr-th night ${p.theme === 'night' ? 'on' : ''}" data-theme="night" title="${E(T('bk_theme_night'))}"></button>
           </div>
         </div>
         <div class="bkr-top-r">
-          <button class="bkr-btn icon" data-act="bm-toggle" id="bkr-bm-btn" title="${E(T('bk_bm_add'))} (B)">🔖</button>
-          <button class="bkr-btn" data-act="note-add" title="${E(T('bk_note_add'))} (N)">${E(T('bk_note_add'))}</button>
-          <button class="bkr-btn icon" data-act="find-toggle" title="${E(T('bk_find'))} (Ctrl+F)">${A.svg('search', 16)}</button>
-          <button class="bkr-btn icon" data-act="export" title="${E(T('bk_export_md'))}">${A.svg('download', 16)}</button>
-          <button class="bkr-btn icon" data-act="fs" title="${E(T('bk_fullscreen'))} (F)">⛶</button>
-          <button class="bkr-btn icon ${p.sidebarOpen ? 'on' : ''}" data-act="sb-toggle" id="bkr-sb-btn" title="Sidebar">☰</button>
+          <button type="button" class="bkr-btn icon" data-bkr="bm-toggle" id="bkr-bm-btn" title="${E(T('bk_bm_add'))} (B)">🔖</button>
+          <button type="button" class="bkr-btn" data-bkr="note-add" title="${E(T('bk_note_add'))} (N)">${E(T('bk_note_add'))}</button>
+          <button type="button" class="bkr-btn icon" data-bkr="find-toggle" title="${E(T('bk_find'))} (Ctrl+F)">${A.svg('search', 16)}</button>
+          <button type="button" class="bkr-btn icon" data-bkr="export" title="${E(T('bk_export_md'))}">${A.svg('download', 16)}</button>
+          <button type="button" class="bkr-btn icon" data-bkr="fs" title="${E(T('bk_fullscreen'))} (F)">⛶</button>
+          <button type="button" class="bkr-btn icon ${p.sidebarOpen ? 'on' : ''}" data-bkr="sb-toggle" id="bkr-sb-btn" title="Sidebar">☰</button>
         </div>
       </header>
       <div class="bkr-search-bar" id="bkr-search-bar" hidden>
         <input id="bkr-search-inp" placeholder="${E(T('bk_find_ph'))}">
         <span id="bkr-search-cnt" class="bkr-search-cnt"></span>
-        <button class="bkr-btn icon" data-act="find-prev">↑</button>
-        <button class="bkr-btn icon" data-act="find-next">↓</button>
-        <button class="bkr-btn icon" data-act="find-close">${A.svg('x', 15)}</button>
+        <button type="button" class="bkr-btn icon" data-bkr="find-prev">↑</button>
+        <button type="button" class="bkr-btn icon" data-bkr="find-next">↓</button>
+        <button type="button" class="bkr-btn icon" data-bkr="find-close">${A.svg('x', 15)}</button>
       </div>
       <div class="bkr-body">
         <div class="bkr-stage-wrap" id="bkr-stage-wrap">
-          <button class="bkr-nav-edge prev" data-act="prev" aria-label="Previous page">‹</button>
           <div class="bkr-stage" id="bkr-stage"></div>
-          <button class="bkr-nav-edge next" data-act="next" aria-label="Next page">›</button>
         </div>
         <aside class="bkr-sidebar" id="bkr-sidebar">
           <div class="bkr-sb-tabs">
-            <button class="bkr-sb-tab ${p.sidebarTab === 'toc' ? 'on' : ''}" data-sbtab="toc">${E(T('bk_panel_toc'))}</button>
-            <button class="bkr-sb-tab ${p.sidebarTab === 'bookmarks' ? 'on' : ''}" data-sbtab="bookmarks">${E(T('bk_panel_bm'))}</button>
-            <button class="bkr-sb-tab ${p.sidebarTab === 'notes' ? 'on' : ''}" data-sbtab="notes">${E(T('bk_panel_notes'))}</button>
+            <button type="button" class="bkr-sb-tab ${p.sidebarTab === 'toc' ? 'on' : ''}" data-sbtab="toc">${E(T('bk_panel_toc'))}</button>
+            <button type="button" class="bkr-sb-tab ${p.sidebarTab === 'bookmarks' ? 'on' : ''}" data-sbtab="bookmarks">${E(T('bk_panel_bm'))}</button>
+            <button type="button" class="bkr-sb-tab ${p.sidebarTab === 'notes' ? 'on' : ''}" data-sbtab="notes">${E(T('bk_panel_notes'))}</button>
           </div>
           <div class="bkr-sb-body" id="bkr-sb-body"></div>
         </aside>
       </div>
+      <button type="button" class="bkr-nav-edge prev" id="bkr-prev-btn" data-bkr="prev" aria-label="Previous page">‹</button>
+      <button type="button" class="bkr-nav-edge next" id="bkr-next-btn" data-bkr="next" aria-label="Next page">›</button>
       <footer class="bkr-bot">
         <div class="bkr-page-jump">
           <span>${E(T('bk_page_lbl'))}</span>
@@ -515,43 +515,49 @@
         </div>
         <input type="range" id="bkr-scrub" class="bkr-scrub" min="1" max="${b.numPages}" value="${b.currentPage}">
         <div class="bkr-pct" id="bkr-pct">${Math.round(b.currentPage / b.numPages * 100)}%</div>
-        <button class="bkr-btn icon" data-act="focus-toggle" title="${E(T('bk_focus'))}">◉</button>
+        <button type="button" class="bkr-btn icon" data-bkr="focus-toggle" title="${E(T('bk_focus'))}">◉</button>
       </footer>
     `;
     document.body.appendChild(ov);
     document.body.classList.add('bkr-lock');
     R.overlay = ov;
 
-    ov.addEventListener('click', e => {
-      const modeBtn = e.target.closest('[data-mode]');
-      if (modeBtn) {
-        prefs().viewMode = modeBtn.dataset.mode;
+    // Direct bindings so every control responds reliably without colliding with ui.js
+    ov.addEventListener('click', e => { e.stopPropagation(); });
+    ov.querySelectorAll('[data-mode]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        prefs().viewMode = btn.dataset.mode;
         A.save();
-        ov.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === modeBtn));
+        ov.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === btn));
         renderPages();
-        return;
-      }
-      const thBtn = e.target.closest('[data-theme]');
-      if (thBtn) {
-        const th = thBtn.dataset.theme;
+      };
+    });
+    ov.querySelectorAll('[data-theme]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        const th = btn.dataset.theme;
         prefs().theme = th;
         A.save();
         ov.classList.remove('theme-paper', 'theme-sepia', 'theme-dusk', 'theme-night');
         ov.classList.add('theme-' + th);
-        ov.querySelectorAll('[data-theme]').forEach(x => x.classList.toggle('on', x === thBtn));
-        return;
-      }
-      const sbTab = e.target.closest('[data-sbtab]');
-      if (sbTab) {
-        prefs().sidebarTab = sbTab.dataset.sbtab;
+        ov.querySelectorAll('[data-theme]').forEach(x => x.classList.toggle('on', x === btn));
+      };
+    });
+    ov.querySelectorAll('[data-sbtab]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        prefs().sidebarTab = btn.dataset.sbtab;
         A.save();
-        ov.querySelectorAll('[data-sbtab]').forEach(x => x.classList.toggle('on', x === sbTab));
+        ov.querySelectorAll('[data-sbtab]').forEach(x => x.classList.toggle('on', x === btn));
         renderSidebar();
-        return;
-      }
-      const actBtn = e.target.closest('[data-act]');
-      if (!actBtn) return;
-      handleReaderAction(actBtn.dataset.act);
+      };
+    });
+    ov.querySelectorAll('[data-bkr]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        handleReaderAction(btn.dataset.bkr);
+      };
     });
 
     const pageInp = ov.querySelector('#bkr-page-inp');
@@ -690,6 +696,13 @@
     if (pi) pi.value = b.currentPage;
     if (sc) sc.value = b.currentPage;
     if (pc) pc.textContent = Math.round(b.currentPage / b.numPages * 100) + '%';
+    const prevBtn = R.overlay.querySelector('#bkr-prev-btn');
+    const nextBtn = R.overlay.querySelector('#bkr-next-btn');
+    if (prevBtn || nextBtn) {
+      const pair = prefs().viewMode === 'spread' ? getSpreadPages(b.currentPage, b.numPages) : [b.currentPage];
+      if (prevBtn) prevBtn.disabled = pair[0] <= 1;
+      if (nextBtn) nextBtn.disabled = pair[pair.length - 1] >= b.numPages;
+    }
     updateBookmarkBtn();
   }
 
@@ -741,6 +754,7 @@
     stage.innerHTML = '';
     stage.className = `bkr-stage mode-${p.viewMode}`;
     stageWrap.classList.toggle('is-scroll', p.viewMode === 'scroll');
+    R.overlay.classList.toggle('mode-scroll', p.viewMode === 'scroll');
 
     if (p.viewMode === 'scroll') {
       const p1 = await R.pdf.getPage(1);
