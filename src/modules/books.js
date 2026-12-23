@@ -183,7 +183,8 @@
     outline: [], pageTextCache: new Map(),
     searchOpen: false, searchQuery: '', searchResults: [], searchIdx: -1,
     notesFilter: 'all', focus: false, scrollObserver: null,
-    selPopover: null, activeHlPopover: null, resizeTimer: null,
+    selPopover: null, activeHlPopover: null, metaPop: null, resizeTimer: null,
+    sbEditId: '', sbAddingBm: false, sbAddingNote: false,
     renderToken: 0, pageWrapMap: new Map()
   };
 
@@ -453,10 +454,10 @@
       <header class="bkr-top">
         <div class="bkr-top-l">
           <button type="button" class="bkr-btn" data-bkr="close" title="Esc">← ${E(T('bk_back'))}</button>
-          <div class="bkr-title-wrap">
-            <div class="bkr-book-title">${E(b.title)}</div>
-            <div class="bkr-book-sub">${E(b.author || T('bk_unknown_author'))}</div>
-          </div>
+          <button type="button" class="bkr-title-wrap bkr-title-btn" data-bkr="edit-meta" title="${E(T('bk_edit'))}">
+            <div class="bkr-book-title"><span id="bkr-title-txt">${E(b.title)}</span> <span class="bkr-edit-ico">✎</span></div>
+            <div class="bkr-book-sub" id="bkr-author-txt">${E(b.author || T('bk_unknown_author'))}</div>
+          </button>
         </div>
         <div class="bkr-top-c">
           <div class="bkr-seg" role="group">
@@ -598,6 +599,7 @@
       renderPages();
     } else if (act === 'bm-toggle') toggleBookmark();
     else if (act === 'note-add') addPageNote();
+    else if (act === 'edit-meta') openBookMetaModal();
     else if (act === 'export') exportBookMarkdown(R.book);
     else if (act === 'find-toggle') toggleSearch(!R.searchOpen);
     else if (act === 'find-close') toggleSearch(false);
@@ -894,12 +896,68 @@
   function closePopovers() {
     if (R.selPopover) { R.selPopover.remove(); R.selPopover = null; }
     if (R.activeHlPopover) { R.activeHlPopover.remove(); R.activeHlPopover = null; }
+    if (R.metaPop) { R.metaPop.remove(); R.metaPop = null; }
+  }
+
+  function openBookMetaModal() {
+    if (!R.overlay || !R.book) return;
+    closePopovers();
+    const b = R.book;
+    const pop = document.createElement('div');
+    pop.className = 'bkr-hl-pop bkr-meta-pop';
+    pop.innerHTML = `
+      <div class="row between"><b>${E(T('bk_edit'))}</b><button type="button" class="bkr-mini-del" data-mact="close">×</button></div>
+      <label class="bkr-fld"><span>${E(T('bk_title_ph'))}</span><input id="bkr-m-title" value="${E(b.title)}" placeholder="${E(T('bk_title_ph'))}"></label>
+      <label class="bkr-fld"><span>${E(T('bk_author_ph'))}</span><input id="bkr-m-author" value="${E(b.author || '')}" placeholder="${E(T('bk_author_ph'))}"></label>
+      <label class="bkr-fld"><span>Status</span>
+        <select id="bkr-m-status">
+          <option value="reading" ${b.status === 'reading' ? 'selected' : ''}>${E(T('bk_st_reading'))}</option>
+          <option value="want" ${b.status === 'want' ? 'selected' : ''}>${E(T('bk_st_want'))}</option>
+          <option value="done" ${b.status === 'done' ? 'selected' : ''}>${E(T('bk_st_done'))}</option>
+        </select>
+      </label>
+      <div class="row" style="justify-content:flex-end;gap:6px;margin-top:4px">
+        <button type="button" class="bkr-pop-btn" data-mact="close">${E(T('close'))}</button>
+        <button type="button" class="bkr-pop-btn primary" data-mact="save">${E(T('save'))}</button>
+      </div>
+    `;
+    R.overlay.appendChild(pop);
+    pop.style.left = '12px';
+    pop.style.top = '58px';
+    R.metaPop = pop;
+    const tInp = pop.querySelector('#bkr-m-title');
+    tInp.focus(); tInp.select();
+
+    const saveMeta = () => {
+      const nt = tInp.value.trim();
+      if (nt) b.title = nt;
+      b.author = pop.querySelector('#bkr-m-author').value.trim();
+      b.status = pop.querySelector('#bkr-m-status').value;
+      A.save();
+      const tt = R.overlay.querySelector('#bkr-title-txt');
+      const at = R.overlay.querySelector('#bkr-author-txt');
+      if (tt) tt.textContent = b.title;
+      if (at) at.textContent = b.author || T('bk_unknown_author');
+      A.toast(T('bk_saved'));
+      closePopovers();
+    };
+    pop.onclick = e => {
+      e.stopPropagation();
+      const act = e.target.closest('[data-mact]');
+      if (!act) return;
+      if (act.dataset.mact === 'save') saveMeta();
+      else closePopovers();
+    };
+    tInp.onkeydown = e => { if (e.key === 'Enter') saveMeta(); };
   }
 
   function onDocMouseDown(e) {
     if (R.selPopover && !R.selPopover.contains(e.target)) { R.selPopover.remove(); R.selPopover = null; }
     if (R.activeHlPopover && !R.activeHlPopover.contains(e.target) && !e.target.closest('.bkr-hl-box')) {
       R.activeHlPopover.remove(); R.activeHlPopover = null;
+    }
+    if (R.metaPop && !R.metaPop.contains(e.target) && !e.target.closest('[data-bkr="edit-meta"]')) {
+      R.metaPop.remove(); R.metaPop = null;
     }
   }
 
@@ -1053,7 +1111,20 @@
     };
   }
 
-  // ---- Bookmarks & Page Notes ----
+  // ---- Bookmarks & Page Notes (inline in sidebar, no prompt dialogs) ----
+  function openSidebarTab(tab) {
+    prefs().sidebarTab = tab;
+    if (!prefs().sidebarOpen) {
+      prefs().sidebarOpen = true;
+      R.overlay.classList.add('sb-open');
+      const sbBtn = R.overlay.querySelector('#bkr-sb-btn');
+      if (sbBtn) sbBtn.classList.add('on');
+      setTimeout(() => { if (R.open) renderPages(); }, 180);
+    }
+    R.overlay.querySelectorAll('[data-sbtab]').forEach(x => x.classList.toggle('on', x.dataset.sbtab === tab));
+    A.save();
+  }
+
   function toggleBookmark() {
     const b = R.book;
     if (!b) return;
@@ -1062,32 +1133,27 @@
       b.bookmarks.splice(idx, 1);
       A.save();
       A.toast(T('bk_bm_removed'));
-    } else {
-      const label = prompt(T('bk_bm_prompt', b.currentPage), '');
-      if (label === null) return;
-      b.bookmarks.push({ id: uid('bm'), page: b.currentPage, label: label.trim(), ts: Date.now() });
-      A.save();
-      A.toast(T('bk_bm_added', b.currentPage));
+      updateBookmarkBtn();
+      if (prefs().sidebarTab === 'bookmarks') renderSidebar();
+      return;
     }
-    updateBookmarkBtn();
-    if (prefs().sidebarTab === 'bookmarks') renderSidebar();
+    R.sbAddingBm = true;
+    R.sbEditId = '';
+    openSidebarTab('bookmarks');
+    renderSidebar();
+    const inp = R.overlay.querySelector('#bkr-new-bm-inp');
+    if (inp) inp.focus();
   }
 
   function addPageNote() {
     const b = R.book;
     if (!b) return;
-    const txt = prompt(T('bk_note_prompt', b.currentPage), '');
-    if (!txt || !txt.trim()) return;
-    b.notes.push({ id: uid('nt'), page: b.currentPage, text: txt.trim(), ts: Date.now() });
-    A.save();
-    A.toast(T('bk_note_added'));
-    prefs().sidebarTab = 'notes';
-    if (!prefs().sidebarOpen) {
-      prefs().sidebarOpen = true;
-      R.overlay.classList.add('sb-open');
-    }
-    R.overlay.querySelectorAll('[data-sbtab]').forEach(x => x.classList.toggle('on', x.dataset.sbtab === 'notes'));
+    R.sbAddingNote = true;
+    R.sbEditId = '';
+    openSidebarTab('notes');
     renderSidebar();
+    const ta = R.overlay.querySelector('#bkr-new-note-ta');
+    if (ta) ta.focus();
   }
 
   // ---- In-book Search ----
@@ -1159,19 +1225,41 @@
       `).join('');
     } else if (tab === 'bookmarks') {
       const bms = (b.bookmarks || []).slice().sort((a, b) => a.page - b.page);
-      if (!bms.length) {
-        body.innerHTML = `<div class="bkr-sb-empty">${E(T('bk_bm_empty'))}</div>`;
-        return;
-      }
-      body.innerHTML = bms.map(bm => `
-        <div class="bkr-sb-card" data-jump="${bm.page}">
-          <div class="row between">
-            <b>🔖 ${E(T('bk_page_lbl'))} ${bm.page}</b>
-            <button class="bkr-mini-del" data-delbm="${bm.id}" title="${E(T('bk_del'))}">×</button>
+      body.innerHTML = `
+        <button type="button" class="bkr-sb-add" data-addbm="1">+ ${E(T('bk_bm_add'))} (${E(T('bk_page_lbl'))} ${b.currentPage})</button>
+        ${R.sbAddingBm ? `
+          <div class="bkr-sb-form">
+            <div class="row between"><span class="bkr-pg-pill">🔖 ${E(T('bk_page_lbl'))} ${b.currentPage}</span></div>
+            <input id="bkr-new-bm-inp" placeholder="${E(T('bk_bm_prompt', b.currentPage))}">
+            <div class="row" style="justify-content:flex-end;gap:5px">
+              <button type="button" class="bkr-pop-btn" data-cancelbm="1">${E(T('close'))}</button>
+              <button type="button" class="bkr-pop-btn primary" data-savebm="1">${E(T('save'))}</button>
+            </div>
           </div>
-          ${bm.label ? `<div class="bkr-sb-txt">${E(bm.label)}</div>` : ''}
-        </div>
-      `).join('');
+        ` : ''}
+        ${bms.length ? bms.map(bm => {
+          if (R.sbEditId === bm.id) {
+            return `<div class="bkr-sb-form">
+              <div class="row between"><span class="bkr-pg-pill">🔖 ${E(T('bk_page_lbl'))} ${bm.page}</span></div>
+              <input id="bkr-ed-bm-inp" value="${E(bm.label || '')}" placeholder="${E(T('bk_bm_prompt', bm.page))}">
+              <div class="row" style="justify-content:flex-end;gap:5px">
+                <button type="button" class="bkr-pop-btn" data-canceledit="1">${E(T('close'))}</button>
+                <button type="button" class="bkr-pop-btn primary" data-saveedbm="${bm.id}">${E(T('save'))}</button>
+              </div>
+            </div>`;
+          }
+          return `<div class="bkr-sb-card" data-jump="${bm.page}">
+            <div class="row between">
+              <b>🔖 ${E(T('bk_page_lbl'))} ${bm.page}</b>
+              <div class="row" style="gap:2px">
+                <button type="button" class="bkr-mini-act" data-editbm="${bm.id}" title="${E(T('bk_edit'))}">✎</button>
+                <button type="button" class="bkr-mini-del" data-delbm="${bm.id}" title="${E(T('bk_del'))}">×</button>
+              </div>
+            </div>
+            ${bm.label ? `<div class="bkr-sb-txt">${E(bm.label)}</div>` : ''}
+          </div>`;
+        }).join('') : (!R.sbAddingBm ? `<div class="bkr-sb-empty">${E(T('bk_bm_empty'))}</div>` : '')}
+      `;
     } else {
       const items = [];
       (b.highlights || []).forEach(h => items.push({ kind: 'hl', obj: h, page: h.page, ts: h.ts || 0 }));
@@ -1179,21 +1267,47 @@
       items.sort((a, b) => a.page - b.page || a.ts - b.ts);
       const filtered = items.filter(it => R.notesFilter === 'all' || it.kind === R.notesFilter);
       body.innerHTML = `
+        <button type="button" class="bkr-sb-add" data-addnt="1">+ Note (${E(T('bk_page_lbl'))} ${b.currentPage})</button>
+        ${R.sbAddingNote ? `
+          <div class="bkr-sb-form">
+            <div class="row between"><span class="bkr-pg-pill">📝 ${E(T('bk_page_lbl'))} ${b.currentPage}</span></div>
+            <textarea id="bkr-new-note-ta" rows="3" placeholder="${E(T('bk_note_prompt', b.currentPage))}"></textarea>
+            <div class="row" style="justify-content:flex-end;gap:5px">
+              <button type="button" class="bkr-pop-btn" data-cancelnt="1">${E(T('close'))}</button>
+              <button type="button" class="bkr-pop-btn primary" data-savent="1">${E(T('save'))}</button>
+            </div>
+          </div>
+        ` : ''}
         <div class="bkr-nf-row">
-          <button class="bkr-nf ${R.notesFilter === 'all' ? 'on' : ''}" data-nf="all">${E(T('bk_filter_all'))} (${items.length})</button>
-          <button class="bkr-nf ${R.notesFilter === 'hl' ? 'on' : ''}" data-nf="hl">${E(T('bk_filter_hl'))}</button>
-          <button class="bkr-nf ${R.notesFilter === 'note' ? 'on' : ''}" data-nf="note">${E(T('bk_filter_note'))}</button>
+          <button type="button" class="bkr-nf ${R.notesFilter === 'all' ? 'on' : ''}" data-nf="all">${E(T('bk_filter_all'))} (${items.length})</button>
+          <button type="button" class="bkr-nf ${R.notesFilter === 'hl' ? 'on' : ''}" data-nf="hl">${E(T('bk_filter_hl'))}</button>
+          <button type="button" class="bkr-nf ${R.notesFilter === 'note' ? 'on' : ''}" data-nf="note">${E(T('bk_filter_note'))}</button>
         </div>
         ${filtered.length ? filtered.map(it => {
           if (it.kind === 'hl') {
             const h = it.obj;
             const c = (HL_MAP[h.color] || HL_COLORS[0]).hex;
+            if (R.sbEditId === h.id) {
+              return `<div class="bkr-sb-form" style="border-left:3px solid ${c}">
+                <span class="bkr-pg-pill">p.${h.page}</span>
+                <div class="bkr-sb-quote">"${E(h.text)}"</div>
+                <textarea id="bkr-ed-hl-ta" rows="2" placeholder="${E(T('bk_hl_note_ph'))}">${E(h.note || '')}</textarea>
+                <div class="bkr-pop-colors" style="border-right:0">
+                  ${HL_COLORS.map(col => `<button type="button" class="bkr-cdot ${h.color === col.id ? 'on' : ''}" data-hlcol="${col.id}" data-hlid="${h.id}" style="background:${col.hex}"></button>`).join('')}
+                </div>
+                <div class="row" style="justify-content:flex-end;gap:5px">
+                  <button type="button" class="bkr-pop-btn" data-canceledit="1">${E(T('close'))}</button>
+                  <button type="button" class="bkr-pop-btn primary" data-saveedhl="${h.id}">${E(T('save'))}</button>
+                </div>
+              </div>`;
+            }
             return `<div class="bkr-sb-card" style="border-left:3px solid ${c}" data-jump="${h.page}">
               <div class="row between">
                 <span class="bkr-pg-pill">p.${h.page}</span>
                 <div class="row" style="gap:2px">
-                  <button class="bkr-mini-act" data-diaryhl="${h.id}" title="${E(T('bk_to_diary'))}">📓</button>
-                  <button class="bkr-mini-del" data-delhl="${h.id}" title="${E(T('bk_del'))}">×</button>
+                  <button type="button" class="bkr-mini-act" data-edithl="${h.id}" title="${E(T('bk_edit'))}">✎</button>
+                  <button type="button" class="bkr-mini-act" data-diaryhl="${h.id}" title="${E(T('bk_to_diary'))}">📓</button>
+                  <button type="button" class="bkr-mini-del" data-delhl="${h.id}" title="${E(T('bk_del'))}">×</button>
                 </div>
               </div>
               <div class="bkr-sb-quote">"${E(h.text)}"</div>
@@ -1201,58 +1315,121 @@
             </div>`;
           }
           const n = it.obj;
+          if (R.sbEditId === n.id) {
+            return `<div class="bkr-sb-form">
+              <span class="bkr-pg-pill">📝 p.${n.page}</span>
+              <textarea id="bkr-ed-nt-ta" rows="3">${E(n.text)}</textarea>
+              <div class="row" style="justify-content:flex-end;gap:5px">
+                <button type="button" class="bkr-pop-btn" data-canceledit="1">${E(T('close'))}</button>
+                <button type="button" class="bkr-pop-btn primary" data-saveednt="${n.id}">${E(T('save'))}</button>
+              </div>
+            </div>`;
+          }
           return `<div class="bkr-sb-card" data-jump="${n.page}">
             <div class="row between">
               <span class="bkr-pg-pill">📝 p.${n.page}</span>
               <div class="row" style="gap:2px">
-                <button class="bkr-mini-act" data-diarynt="${n.id}" title="${E(T('bk_to_diary'))}">📓</button>
-                <button class="bkr-mini-del" data-delnt="${n.id}" title="${E(T('bk_del'))}">×</button>
+                <button type="button" class="bkr-mini-act" data-editnt="${n.id}" title="${E(T('bk_edit'))}">✎</button>
+                <button type="button" class="bkr-mini-act" data-diarynt="${n.id}" title="${E(T('bk_to_diary'))}">📓</button>
+                <button type="button" class="bkr-mini-del" data-delnt="${n.id}" title="${E(T('bk_del'))}">×</button>
               </div>
             </div>
             <div class="bkr-sb-txt">${E(n.text)}</div>
           </div>`;
-        }).join('') : `<div class="bkr-sb-empty">${E(T('bk_notes_empty'))}</div>`}
+        }).join('') : (!R.sbAddingNote ? `<div class="bkr-sb-empty">${E(T('bk_notes_empty'))}</div>` : '')}
       `;
     }
 
     body.onclick = e => {
+      e.stopPropagation();
+      if (e.target.closest('[data-addbm]')) { R.sbAddingBm = true; R.sbEditId = ''; renderSidebar(); const i = body.querySelector('#bkr-new-bm-inp'); if (i) i.focus(); return; }
+      if (e.target.closest('[data-cancelbm]')) { R.sbAddingBm = false; renderSidebar(); return; }
+      if (e.target.closest('[data-savebm]')) {
+        const lbl = (body.querySelector('#bkr-new-bm-inp')?.value || '').trim();
+        b.bookmarks.push({ id: uid('bm'), page: b.currentPage, label: lbl, ts: Date.now() });
+        R.sbAddingBm = false;
+        A.save(); updateBookmarkBtn(); A.toast(T('bk_bm_added', b.currentPage)); renderSidebar(); return;
+      }
+      if (e.target.closest('[data-addnt]')) { R.sbAddingNote = true; R.sbEditId = ''; renderSidebar(); const t = body.querySelector('#bkr-new-note-ta'); if (t) t.focus(); return; }
+      if (e.target.closest('[data-cancelnt]')) { R.sbAddingNote = false; renderSidebar(); return; }
+      if (e.target.closest('[data-savent]')) {
+        const txt = (body.querySelector('#bkr-new-note-ta')?.value || '').trim();
+        if (!txt) return;
+        b.notes.push({ id: uid('nt'), page: b.currentPage, text: txt, ts: Date.now() });
+        R.sbAddingNote = false;
+        A.save(); A.toast(T('bk_note_added')); renderSidebar(); return;
+      }
+      if (e.target.closest('[data-canceledit]')) { R.sbEditId = ''; renderSidebar(); return; }
+      const ebm = e.target.closest('[data-editbm]');
+      if (ebm) { R.sbEditId = ebm.dataset.editbm; R.sbAddingBm = false; renderSidebar(); const i = body.querySelector('#bkr-ed-bm-inp'); if (i) { i.focus(); i.select(); } return; }
+      const sebm = e.target.closest('[data-saveedbm]');
+      if (sebm) {
+        const bm = b.bookmarks.find(x => x.id === sebm.dataset.saveedbm);
+        if (bm) bm.label = (body.querySelector('#bkr-ed-bm-inp')?.value || '').trim();
+        R.sbEditId = ''; A.save(); A.toast(T('bk_saved')); renderSidebar(); return;
+      }
+      const ent = e.target.closest('[data-editnt]');
+      if (ent) { R.sbEditId = ent.dataset.editnt; R.sbAddingNote = false; renderSidebar(); const t = body.querySelector('#bkr-ed-nt-ta'); if (t) t.focus(); return; }
+      const sent = e.target.closest('[data-saveednt]');
+      if (sent) {
+        const nt = b.notes.find(x => x.id === sent.dataset.saveednt);
+        const txt = (body.querySelector('#bkr-ed-nt-ta')?.value || '').trim();
+        if (nt && txt) nt.text = txt;
+        R.sbEditId = ''; A.save(); A.toast(T('bk_saved')); renderSidebar(); return;
+      }
+      const ehl = e.target.closest('[data-edithl]');
+      if (ehl) { R.sbEditId = ehl.dataset.edithl; R.sbAddingNote = false; renderSidebar(); const t = body.querySelector('#bkr-ed-hl-ta'); if (t) t.focus(); return; }
+      const hlcol = e.target.closest('[data-hlcol]');
+      if (hlcol) {
+        const hl = b.highlights.find(x => x.id === hlcol.dataset.hlid);
+        if (hl) {
+          hl.color = hlcol.dataset.hlcol;
+          A.save();
+          const holder = R.pageWrapMap.get(hl.page);
+          if (holder) renderPageHighlights(hl.page, holder.querySelector('.bkr-hl-layer'));
+          renderSidebar();
+        }
+        return;
+      }
+      const sehl = e.target.closest('[data-saveedhl]');
+      if (sehl) {
+        const hl = b.highlights.find(x => x.id === sehl.dataset.saveedhl);
+        if (hl) hl.note = (body.querySelector('#bkr-ed-hl-ta')?.value || '').trim();
+        R.sbEditId = ''; A.save(); A.toast(T('bk_hl_saved')); renderSidebar(); return;
+      }
       const nf = e.target.closest('[data-nf]');
       if (nf) { R.notesFilter = nf.dataset.nf; renderSidebar(); return; }
       const dbm = e.target.closest('[data-delbm]');
       if (dbm) {
-        e.stopPropagation();
         b.bookmarks = b.bookmarks.filter(x => x.id !== dbm.dataset.delbm);
-        A.save(); updateBookmarkBtn(); renderSidebar(); return;
+        A.save(); updateBookmarkBtn(); A.toast(T('bk_bm_removed')); renderSidebar(); return;
       }
       const dhl = e.target.closest('[data-delhl]');
       if (dhl) {
-        e.stopPropagation();
         const hl = b.highlights.find(x => x.id === dhl.dataset.delhl);
         b.highlights = b.highlights.filter(x => x.id !== dhl.dataset.delhl);
         A.save();
         if (hl) { const holder = R.pageWrapMap.get(hl.page); if (holder) renderPageHighlights(hl.page, holder.querySelector('.bkr-hl-layer')); }
-        renderSidebar(); return;
+        A.toast(T('bk_hl_deleted')); renderSidebar(); return;
       }
       const dnt = e.target.closest('[data-delnt]');
       if (dnt) {
-        e.stopPropagation();
         b.notes = b.notes.filter(x => x.id !== dnt.dataset.delnt);
         A.save(); renderSidebar(); return;
       }
       const jhl = e.target.closest('[data-diaryhl]');
       if (jhl) {
-        e.stopPropagation();
         const hl = b.highlights.find(x => x.id === jhl.dataset.diaryhl);
         if (hl) sendToDiary(b, hl.page, hl.text, hl.note);
         return;
       }
       const jnt = e.target.closest('[data-diarynt]');
       if (jnt) {
-        e.stopPropagation();
         const nt = b.notes.find(x => x.id === jnt.dataset.diarynt);
         if (nt) sendToDiary(b, nt.page, nt.text, '');
         return;
       }
+      if (e.target.closest('.bkr-sb-form')) return;
       const jump = e.target.closest('[data-jump]');
       if (jump && jump.dataset.jump) goToPage(parseInt(jump.dataset.jump, 10));
     };
