@@ -28,6 +28,7 @@ window.A = window.A || { mods: {}, util: {} };
       rates: { school: 50000, club: 200000, sub: 80000, ta: 25000 },
       monthlyExtras: {}, timesheet: {}, goals: [], diary: [], schedule: [], scheduleDone: {}, schedulePrefs: {},
       diaryPrefs: { paper: 'lined', font: 'patrick', fontSize: 16 },
+      wardrobe: { items: [], outfits: [], wishlist: [] },
       gym: {
         plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
         logs: {}, body: [], goal: 3,
@@ -61,6 +62,10 @@ window.A = window.A || { mods: {}, util: {} };
     if (m.glass === undefined) m.glass = true;
     m.glassOpts = Object.assign({ bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }, (raw && raw.glassOpts) || {});
     m.diaryPrefs = Object.assign({ paper: 'lined', font: 'patrick', fontSize: 16 }, (raw && raw.diaryPrefs) || {});
+    m.wardrobe = Object.assign({ items: [], outfits: [], wishlist: [] }, (raw && raw.wardrobe) || {});
+    if (!Array.isArray(m.wardrobe.items)) m.wardrobe.items = [];
+    if (!Array.isArray(m.wardrobe.outfits)) m.wardrobe.outfits = [];
+    if (!Array.isArray(m.wardrobe.wishlist)) m.wardrobe.wishlist = [];
     m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;
     return m;
