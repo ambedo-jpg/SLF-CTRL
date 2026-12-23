@@ -89,13 +89,47 @@
 
   // ---- State accessor ----
   function bk() {
-    if (!S().books) S().books = { items: [], prefs: {} };
+    if (!S().books) S().books = { items: [], movies: [], music: [], activeTab: 'books', prefs: {} };
     if (!Array.isArray(S().books.items)) S().books.items = [];
+    if (!Array.isArray(S().books.movies)) S().books.movies = [];
+    if (!Array.isArray(S().books.music)) S().books.music = [];
+    if (!S().books.activeTab) S().books.activeTab = 'books';
     if (!S().books.prefs) S().books.prefs = {};
     S().books.prefs = Object.assign({
-      theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc'
+      theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: ''
     }, S().books.prefs);
     return S().books;
+  }
+  const L = (vi, en) => (A.lang && A.lang() === 'en') ? en : vi;
+
+  // Parse YouTube video or playlist URL into an embeddable URL + thumbnail
+  function parseYT(url) {
+    const u = String(url || '').trim();
+    if (!u) return null;
+    try {
+      const parsed = new URL(u.startsWith('http') ? u : 'https://' + u);
+      const host = parsed.hostname.replace(/^www\./, '').replace(/^m\./, '');
+      if (host === 'youtu.be') {
+        const vid = parsed.pathname.slice(1).split('/')[0];
+        if (vid) return { type: 'video', id: vid, embed: `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0`, thumb: `https://img.youtube.com/vi/${vid}/hqdefault.jpg` };
+      }
+      if (host.includes('youtube.com')) {
+        const list = parsed.searchParams.get('list');
+        const v = parsed.searchParams.get('v');
+        if (parsed.pathname.startsWith('/shorts/')) {
+          const vid = parsed.pathname.split('/')[2];
+          if (vid) return { type: 'video', id: vid, embed: `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0`, thumb: `https://img.youtube.com/vi/${vid}/hqdefault.jpg` };
+        }
+        if (v) {
+          const extra = list ? `&list=${encodeURIComponent(list)}` : '';
+          return { type: 'video', id: v, embed: `https://www.youtube.com/embed/${v}?autoplay=1&rel=0${extra}`, thumb: `https://img.youtube.com/vi/${v}/hqdefault.jpg` };
+        }
+        if (list) {
+          return { type: 'playlist', id: list, embed: `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(list)}&autoplay=1`, thumb: '' };
+        }
+      }
+    } catch (e) {}
+    return null;
   }
   const prefs = () => bk().prefs;
   let scrollSaveTimer = null;
@@ -176,6 +210,13 @@
   // ---- Library UI state ----
   let libFilter = { q: '', status: 'all', sort: 'recent' };
   let editingBookId = '';
+  let movFilter = { q: '', status: 'all', sort: 'added' };
+  let movFormOpen = false;
+  let editMovId = '';
+  let musFilter = { q: '', mood: 'all' };
+  let musFormOpen = false;
+  let editMusId = '';
+  let playingMusId = '';
 
   // ---- Active Reader runtime state ----
   const R = {
@@ -183,7 +224,7 @@
     outline: [], pageTextCache: new Map(),
     searchOpen: false, searchQuery: '', searchResults: [], searchIdx: -1,
     notesFilter: 'all', focus: false, scrollObserver: null,
-    selPopover: null, activeHlPopover: null, metaPop: null, resizeTimer: null,
+    selPopover: null, activeHlPopover: null, metaPop: null, musicPop: null, resizeTimer: null,
     sbEditId: '', sbAddingBm: false, sbAddingNote: false,
     renderToken: 0, pageWrapMap: new Map()
   };
@@ -428,6 +469,7 @@
 
   function closeReader() {
     if (!R.open) return;
+    if (R.musicPop) { R.musicPop.remove(); R.musicPop = null; }
     R.open = false;
     R.renderToken++;
     if (R.scrollObserver) { R.scrollObserver.disconnect(); R.scrollObserver = null; }
@@ -478,6 +520,7 @@
           </div>
         </div>
         <div class="bkr-top-r">
+          <button type="button" class="bkr-btn icon" data-bkr="music" id="bkr-music-btn" title="${E(L('Nhạc nền YouTube', 'Background YouTube music'))}">🎧</button>
           <button type="button" class="bkr-btn icon" data-bkr="bm-toggle" id="bkr-bm-btn" title="${E(T('bk_bm_add'))} (B)">🔖</button>
           <button type="button" class="bkr-btn" data-bkr="note-add" title="${E(T('bk_note_add'))} (N)">${E(T('bk_note_add'))}</button>
           <button type="button" class="bkr-btn icon" data-bkr="find-toggle" title="${E(T('bk_find'))} (Ctrl+F)">${A.svg('search', 16)}</button>
@@ -600,6 +643,7 @@
     } else if (act === 'bm-toggle') toggleBookmark();
     else if (act === 'note-add') addPageNote();
     else if (act === 'edit-meta') openBookMetaModal();
+    else if (act === 'music') toggleReaderMusic();
     else if (act === 'export') exportBookMarkdown(R.book);
     else if (act === 'find-toggle') toggleSearch(!R.searchOpen);
     else if (act === 'find-close') toggleSearch(false);
@@ -897,6 +941,41 @@
     if (R.selPopover) { R.selPopover.remove(); R.selPopover = null; }
     if (R.activeHlPopover) { R.activeHlPopover.remove(); R.activeHlPopover = null; }
     if (R.metaPop) { R.metaPop.remove(); R.metaPop = null; }
+  }
+
+  function toggleReaderMusic() {
+    if (!R.overlay) return;
+    if (R.musicPop) { R.musicPop.remove(); R.musicPop = null; return; }
+    const tracks = bk().music;
+    const pop = document.createElement('div');
+    pop.className = 'bkr-hl-pop bkr-music-pop';
+    const curId = prefs().bgMusicId || (tracks[0] && tracks[0].id) || '';
+    const cur = tracks.find(x => x.id === curId) || null;
+    const yt = cur ? parseYT(cur.url) : null;
+    pop.innerHTML = `
+      <div class="row between"><b>🎧 ${E(L('Nhạc nền đọc sách (YouTube)', 'Reading Music (YouTube)'))}</b><button type="button" class="bkr-mini-del" data-rmact="close">×</button></div>
+      ${tracks.length ? `
+        <select id="bkr-mus-sel" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--r-line);background:var(--r-bg);color:var(--r-text);font-size:12.5px">
+          ${tracks.map(t => `<option value="${E(t.id)}" ${t.id === curId ? 'selected' : ''}>${E(t.title)}${t.artist ? ' — ' + E(t.artist) : ''}</option>`).join('')}
+        </select>
+        ${yt ? `<div class="bkr-yt-wrap"><iframe src="${E(yt.embed)}" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>` : `<div class="sub">${E(L('Link YouTube chưa hợp lệ', 'Invalid YouTube URL'))}</div>`}
+      ` : `<div class="bkr-sb-empty" style="padding:12px 4px">${E(L('Chưa có playlist nào. Vào thẻ Thư viện → Âm nhạc để thêm link YouTube nhé.', 'No playlists yet. Add YouTube links in Library → Music.'))}</div>`}
+    `;
+    R.overlay.appendChild(pop);
+    pop.style.right = '12px';
+    pop.style.top = '58px';
+    R.musicPop = pop;
+    const sel = pop.querySelector('#bkr-mus-sel');
+    if (sel) sel.onchange = () => {
+      prefs().bgMusicId = sel.value;
+      A.save();
+      R.musicPop.remove(); R.musicPop = null;
+      toggleReaderMusic();
+    };
+    pop.onclick = e => {
+      e.stopPropagation();
+      if (e.target.closest('[data-rmact="close"]')) { R.musicPop.remove(); R.musicPop = null; }
+    };
   }
 
   function openBookMetaModal() {
@@ -1464,202 +1543,565 @@
     });
   }
 
+  const MUS_MOODS = [
+    { id: 'reading', vi: 'Đọc sách', en: 'Reading' },
+    { id: 'gym', vi: 'Tập gym', en: 'Gym' },
+    { id: 'focus', vi: 'Deadline', en: 'Focus' },
+    { id: 'night', vi: 'Đêm khuya', en: 'Late night' },
+    { id: 'chill', vi: 'Chill', en: 'Chill' }
+  ];
+  const MOOD_LBL = id => {
+    const m = MUS_MOODS.find(x => x.id === id);
+    return m ? L(m.vi, m.en) : (id || L('Chill', 'Chill'));
+  };
+
+  function renderHubTabs() {
+    const cur = bk().activeTab || 'books';
+    const bCnt = bk().items.length, mCnt = bk().movies.length, uCnt = bk().music.length;
+    return `
+      <div class="lib-hub-tabs">
+        <button type="button" class="lib-hub-btn ${cur === 'books' ? 'on' : ''}" data-libtab="books">📚 <span>${E(L('Sách', 'Books'))}</span> <em class="num">${bCnt}</em></button>
+        <button type="button" class="lib-hub-btn ${cur === 'movies' ? 'on' : ''}" data-libtab="movies">🎬 <span>${E(L('Phim', 'Movies'))}</span> <em class="num">${mCnt}</em></button>
+        <button type="button" class="lib-hub-btn ${cur === 'music' ? 'on' : ''}" data-libtab="music">🎧 <span>${E(L('Âm nhạc', 'Music'))}</span> <em class="num">${uCnt}</em></button>
+      </div>
+    `;
+  }
+
+  function renderBooksTab() {
+    const items = bk().items;
+    const total = items.length;
+    const readingCnt = items.filter(b => b.status === 'reading').length;
+    const wantCnt = items.filter(b => b.status === 'want').length;
+    const doneCnt = items.filter(b => b.status === 'done').length;
+    const notesCnt = items.reduce((s, b) => s + ((b.notes || []).length + (b.highlights || []).length), 0);
+    const stCounts = { all: total, reading: readingCnt, want: wantCnt, done: doneCnt };
+
+    const q = libFilter.q.trim().toLowerCase();
+    let shown = items.filter(b => {
+      if (libFilter.status !== 'all' && b.status !== libFilter.status) return false;
+      if (q && !(b.title || '').toLowerCase().includes(q) && !(b.author || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    shown = shown.slice().sort((a, b) => {
+      if (libFilter.sort === 'added') return (b.addedAt || 0) - (a.addedAt || 0);
+      if (libFilter.sort === 'title') return (a.title || '').localeCompare(b.title || '');
+      if (libFilter.sort === 'prog') {
+        const pa = a.numPages ? a.currentPage / a.numPages : 0;
+        const pb = b.numPages ? b.currentPage / b.numPages : 0;
+        return pb - pa;
+      }
+      return (b.lastReadAt || 0) - (a.lastReadAt || 0);
+    });
+    const editBook = editingBookId ? getBook(editingBookId) : null;
+
+    return `
+      <input type="file" id="bk-file-inp" accept=".pdf,application/pdf" hidden>
+      <input type="file" id="bk-relink-inp" accept=".pdf,application/pdf" hidden>
+
+      <div class="grid g4 mb">
+        <div class="card stat"><div class="k">${E(T('bk_total'))}</div><div class="v num">${total}</div></div>
+        <div class="card stat"><div class="k">${E(T('bk_reading'))}</div><div class="v num">${readingCnt}</div></div>
+        <div class="card stat"><div class="k">${E(T('bk_done'))}</div><div class="v num">${doneCnt}</div></div>
+        <div class="card stat"><div class="k">${E(T('bk_notes_cnt'))}</div><div class="v num">${notesCnt}</div></div>
+      </div>
+
+      <div class="card mb bk-dropzone" id="bk-drop">
+        <div class="row between wrap" style="gap:10px">
+          <div class="row wrap" style="gap:8px;flex:1;min-width:220px">
+            <input id="bk-q" class="grow" value="${E(libFilter.q)}" placeholder="${E(T('bk_search_ph'))}">
+            <select id="bk-sort">
+              <option value="recent" ${libFilter.sort === 'recent' ? 'selected' : ''}>${E(T('bk_sort_recent'))}</option>
+              <option value="added" ${libFilter.sort === 'added' ? 'selected' : ''}>${E(T('bk_sort_added'))}</option>
+              <option value="title" ${libFilter.sort === 'title' ? 'selected' : ''}>${E(T('bk_sort_title'))}</option>
+              <option value="prog" ${libFilter.sort === 'prog' ? 'selected' : ''}>${E(T('bk_sort_prog'))}</option>
+            </select>
+          </div>
+          <button type="button" class="btn p" id="bk-add-btn">+ ${E(T('bk_add_pdf'))}</button>
+        </div>
+        <div class="bk-pills">
+          ${['all', 'reading', 'want', 'done'].map(st => `<button type="button" class="bk-pill ${libFilter.status === st ? 'on' : ''}" data-bkst="${st}"><span>${E(T('bk_st_' + st))}</span><em class="num">${stCounts[st]}</em></button>`).join('')}
+        </div>
+      </div>
+
+      ${editBook ? `
+        <div class="card mb bk-edit-card">
+          <div class="row between mb"><b>${E(T('bk_edit'))}</b><button type="button" class="btn s" id="bk-edit-cancel">${E(T('close'))}</button></div>
+          <div class="grid g3" style="gap:8px">
+            <input id="bk-ed-title" value="${E(editBook.title)}" placeholder="${E(T('bk_title_ph'))}">
+            <input id="bk-ed-author" value="${E(editBook.author || '')}" placeholder="${E(T('bk_author_ph'))}">
+            <select id="bk-ed-status">
+              <option value="reading" ${editBook.status === 'reading' ? 'selected' : ''}>${E(T('bk_st_reading'))}</option>
+              <option value="want" ${editBook.status === 'want' ? 'selected' : ''}>${E(T('bk_st_want'))}</option>
+              <option value="done" ${editBook.status === 'done' ? 'selected' : ''}>${E(T('bk_st_done'))}</option>
+            </select>
+          </div>
+          <div class="row mt" style="justify-content:flex-end;gap:8px">
+            <button type="button" class="btn p" id="bk-ed-save">${E(T('save'))}</button>
+          </div>
+        </div>
+      ` : ''}
+
+      ${shown.length ? `
+        <div class="bk-grid">
+          ${shown.map(b => {
+            const pct = b.numPages ? Math.min(100, Math.round((b.currentPage || 1) / b.numPages * 100)) : 0;
+            const nc = (b.notes || []).length + (b.highlights || []).length;
+            const bc = (b.bookmarks || []).length;
+            return `
+              <article class="card bk-card" data-bkcard="${E(b.id)}">
+                <div class="bk-cover" data-open="${E(b.id)}">
+                  <img class="bk-cover-img" alt="" hidden>
+                  <div class="bk-cover-ph">
+                    <span class="bk-cover-ico">📖</span>
+                    <span class="bk-cover-title-ph">${E(b.title)}</span>
+                  </div>
+                  <span class="bk-status-pill st-${b.status}">${E(T('bk_st_' + b.status))}</span>
+                  <span class="bk-miss-badge" hidden>${E(T('bk_missing_local'))}</span>
+                </div>
+                <div class="bk-info">
+                  <div class="bk-title" title="${E(b.title)}">${E(b.title)}</div>
+                  <div class="bk-author">${E(b.author || T('bk_unknown_author'))}${b.fileSize ? ' · ' + fmtBytes(b.fileSize) : ''}</div>
+                  <div class="bk-prog">
+                    <div class="bar"><i style="width:${pct}%"></i></div>
+                    <div class="row between mute" style="font-size:11.5px;margin-top:4px">
+                      <span class="num">${b.numPages ? E(T('bk_page_prog', b.currentPage || 1, b.numPages)) : E(T('bk_no_pages'))}</span>
+                      <span class="num"><b>${pct}%</b></span>
+                    </div>
+                  </div>
+                  <div class="bk-meta mute" style="font-size:11.5px">🔖 ${bc} · 📝 ${nc}</div>
+                  <div class="bk-actions">
+                    <button type="button" class="btn p s grow" data-open="${E(b.id)}">${E(T('bk_open'))}</button>
+                    <button type="button" class="btn s icon-btn" data-relink="${E(b.id)}" title="${E(T('bk_relink'))}">📎</button>
+                    <button type="button" class="btn s icon-btn" data-exp="${E(b.id)}" title="${E(T('bk_export_md'))}">${A.svg('download', 14)}</button>
+                    <button type="button" class="btn s icon-btn" data-edit="${E(b.id)}" title="${E(T('bk_edit'))}">✎</button>
+                    <button type="button" class="btn s icon-btn" data-del="${E(b.id)}" title="${E(T('bk_del'))}">×</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="card empty-state" style="text-align:center;padding:36px 20px">
+          <div style="font-size:32px;margin-bottom:8px">📚</div>
+          <div><b>${E(items.length ? T('bk_no_match') : T('bk_empty'))}</b></div>
+          <div class="mute" style="font-size:12.5px;margin-top:6px">${E(T('bk_drop_hint'))}</div>
+        </div>
+      `}
+    `;
+  }
+
+  function renderMoviesTab() {
+    const items = bk().movies;
+    const total = items.length;
+    const watching = items.filter(m => m.status === 'watching').length;
+    const done = items.filter(m => m.status === 'done').length;
+    const favs = items.filter(m => m.fav).length;
+    const counts = { all: total, want: items.filter(m => m.status === 'want').length, watching, done, fav: favs };
+
+    const q = movFilter.q.trim().toLowerCase();
+    let shown = items.filter(m => {
+      if (movFilter.status === 'fav' && !m.fav) return false;
+      else if (movFilter.status !== 'all' && movFilter.status !== 'fav' && m.status !== movFilter.status) return false;
+      if (q && !(m.title || '').toLowerCase().includes(q) && !(m.director || '').toLowerCase().includes(q) && !(m.genre || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    shown = shown.slice().sort((a, b) => {
+      if (movFilter.sort === 'rating') return (Number(b.rating) || 0) - (Number(a.rating) || 0);
+      if (movFilter.sort === 'title') return (a.title || '').localeCompare(b.title || '');
+      if (movFilter.sort === 'year') return (Number(b.year) || 0) - (Number(a.year) || 0);
+      return (b.addedAt || 0) - (a.addedAt || 0);
+    });
+    const ed = editMovId ? items.find(x => x.id === editMovId) : null;
+    const stLbl = {
+      all: L('Tất cả', 'All'), want: L('Muốn xem', 'Watchlist'), watching: L('Đang xem', 'Watching'),
+      done: L('Đã xem', 'Watched'), fav: L('Yêu thích', 'Favorites')
+    };
+
+    return `
+      <div class="grid g4 mb">
+        <div class="card stat"><div class="k">${E(L('Tổng phim', 'Total'))}</div><div class="v num">${total}</div></div>
+        <div class="card stat"><div class="k">${E(L('Đang xem', 'Watching'))}</div><div class="v num">${watching}</div></div>
+        <div class="card stat"><div class="k">${E(L('Đã xem', 'Watched'))}</div><div class="v num">${done}</div></div>
+        <div class="card stat"><div class="k">${E(L('Yêu thích', 'Favorites'))}</div><div class="v num">${favs}</div></div>
+      </div>
+
+      <div class="card mb">
+        <div class="row between wrap" style="gap:10px">
+          <div class="row wrap" style="gap:8px;flex:1;min-width:220px">
+            <input id="mv-q" class="grow" value="${E(movFilter.q)}" placeholder="${E(L('Tìm tên phim, đạo diễn, thể loại…', 'Search title, director, genre…'))}">
+            <select id="mv-sort">
+              <option value="added" ${movFilter.sort === 'added' ? 'selected' : ''}>${E(L('Mới thêm', 'Recently added'))}</option>
+              <option value="rating" ${movFilter.sort === 'rating' ? 'selected' : ''}>${E(L('Điểm cao', 'Top rated'))}</option>
+              <option value="year" ${movFilter.sort === 'year' ? 'selected' : ''}>${E(L('Năm mới nhất', 'Newest year'))}</option>
+              <option value="title" ${movFilter.sort === 'title' ? 'selected' : ''}>${E(L('Tên A–Z', 'Title A–Z'))}</option>
+            </select>
+          </div>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn s" id="mv-rand-btn" title="${E(L('Gợi ý phim ngẫu nhiên', 'Random pick'))}">🎲 ${E(L('Xem gì?', 'Pick one'))}</button>
+            <button type="button" class="btn p" id="mv-add-btn">+ ${E(L('Thêm phim', 'Add movie'))}</button>
+          </div>
+        </div>
+        <div class="bk-pills">
+          ${['all', 'want', 'watching', 'done', 'fav'].map(st => `<button type="button" class="bk-pill ${movFilter.status === st ? 'on' : ''}" data-mvst="${st}"><span>${E(stLbl[st])}</span><em class="num">${counts[st]}</em></button>`).join('')}
+        </div>
+      </div>
+
+      ${(movFormOpen || ed) ? `
+        <div class="card mb">
+          <div class="row between mb"><b>${E(ed ? L('Sửa phim', 'Edit movie') : L('Thêm phim mới', 'Add movie'))}</b><button type="button" class="btn s" id="mv-cancel">${E(T('close'))}</button></div>
+          <div class="grid g3" style="gap:8px">
+            <input id="mv-title" value="${E(ed ? ed.title : '')}" placeholder="${E(L('Tên phim / series *', 'Title *'))}">
+            <input id="mv-dir" value="${E(ed ? (ed.director || '') : '')}" placeholder="${E(L('Đạo diễn', 'Director'))}">
+            <input id="mv-year" type="number" value="${E(ed ? (ed.year || '') : '')}" placeholder="${E(L('Năm', 'Year'))}">
+            <input id="mv-genre" value="${E(ed ? (ed.genre || '') : '')}" placeholder="${E(L('Thể loại (vd: Sci-Fi, Drama)', 'Genre'))}">
+            <select id="mv-status">
+              <option value="want" ${(ed ? ed.status : 'want') === 'want' ? 'selected' : ''}>${E(stLbl.want)}</option>
+              <option value="watching" ${(ed && ed.status === 'watching') ? 'selected' : ''}>${E(stLbl.watching)}</option>
+              <option value="done" ${(ed && ed.status === 'done') ? 'selected' : ''}>${E(stLbl.done)}</option>
+            </select>
+            <input id="mv-rating" type="number" min="0" max="10" step="0.5" value="${E(ed && ed.rating ? ed.rating : '')}" placeholder="${E(L('Điểm (0–10)', 'Rating (0–10)'))}">
+            <input id="mv-ep" value="${E(ed ? (ed.ep || '') : '')}" placeholder="${E(L('Tiến độ tập (vd: 3/12)', 'Episode (e.g. 3/12)'))}">
+            <input id="mv-poster" class="mv-poster-in" value="${E(ed ? (ed.poster || '') : '')}" placeholder="${E(L('Link ảnh poster (https://…)', 'Poster image URL'))}">
+            <label class="row" style="gap:6px;cursor:pointer;font-size:13px"><input type="checkbox" id="mv-fav" ${ed && ed.fav ? 'checked' : ''}> ★ ${E(L('Yêu thích', 'Favorite'))}</label>
+          </div>
+          <textarea id="mv-note" rows="2" style="width:100%;margin-top:8px" placeholder="${E(L('Cảm nhận / ghi chú ngắn…', 'Review / short notes…'))}">${E(ed ? (ed.note || '') : '')}</textarea>
+          <div class="row mt" style="justify-content:flex-end"><button type="button" class="btn p" id="mv-save">${E(T('save'))}</button></div>
+        </div>
+      ` : ''}
+
+      ${shown.length ? `
+        <div class="bk-grid">
+          ${shown.map(m => `
+            <article class="card bk-card">
+              <div class="bk-cover mv-cover">
+                ${m.poster ? `<img class="bk-cover-img" src="${E(m.poster)}" alt="" loading="lazy">` : `<div class="bk-cover-ph"><span class="bk-cover-ico">🎬</span><span class="bk-cover-title-ph">${E(m.title)}</span></div>`}
+                <span class="bk-status-pill st-${m.status === 'done' ? 'done' : m.status === 'watching' ? 'reading' : 'want'}">${E(stLbl[m.status] || m.status)}</span>
+                ${m.rating ? `<span class="mv-rate num">★ ${E(m.rating)}</span>` : ''}
+              </div>
+              <div class="bk-info">
+                <div class="bk-title" title="${E(m.title)}">${E(m.title)}</div>
+                <div class="bk-author">${E([m.year, m.genre, m.director].filter(Boolean).join(' · ') || L('Chưa thêm chi tiết', 'No details yet'))}</div>
+                ${m.ep ? `<div class="mute" style="font-size:11.5px">📺 ${E(m.ep)}</div>` : ''}
+                ${m.note ? `<div class="mv-note">${E(m.note)}</div>` : ''}
+                <div class="bk-actions">
+                  <button type="button" class="btn s icon-btn ${m.fav ? 'mv-fav-on' : ''}" data-mvfav="${E(m.id)}" title="${E(stLbl.fav)}">${m.fav ? '★' : '☆'}</button>
+                  <button type="button" class="btn s icon-btn" data-mvdiary="${E(m.id)}" title="${E(T('bk_to_diary'))}">📓</button>
+                  <button type="button" class="btn s icon-btn" data-mvedit="${E(m.id)}" title="${E(T('bk_edit'))}">✎</button>
+                  <button type="button" class="btn s icon-btn" data-mvdel="${E(m.id)}" title="${E(T('bk_del'))}">×</button>
+                </div>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="card empty-state" style="text-align:center;padding:36px 20px">
+          <div style="font-size:32px;margin-bottom:8px">🎬</div>
+          <div><b>${E(items.length ? L('Không tìm thấy phim phù hợp.', 'No matching movies.') : L('Danh sách phim đang trống. Thêm bộ phim đầu tiên nhé!', 'No movies yet. Add your first one!'))}</b></div>
+        </div>
+      `}
+    `;
+  }
+
+  function renderMusicTab() {
+    const items = bk().music;
+    const favs = items.filter(x => x.fav).length;
+    const readCnt = items.filter(x => x.mood === 'reading').length;
+    const bgId = prefs().bgMusicId || '';
+    const q = musFilter.q.trim().toLowerCase();
+    let shown = items.filter(m => {
+      if (musFilter.mood === 'fav' && !m.fav) return false;
+      else if (musFilter.mood !== 'all' && musFilter.mood !== 'fav' && m.mood !== musFilter.mood) return false;
+      if (q && !(m.title || '').toLowerCase().includes(q) && !(m.artist || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const ed = editMusId ? items.find(x => x.id === editMusId) : null;
+    const playing = playingMusId ? items.find(x => x.id === playingMusId) : null;
+    const playingYT = playing ? parseYT(playing.url) : null;
+
+    return `
+      <div class="grid g3 mb">
+        <div class="card stat"><div class="k">${E(L('Tổng playlist / bài', 'Tracks & Playlists'))}</div><div class="v num">${items.length}</div></div>
+        <div class="card stat"><div class="k">${E(L('Yêu thích', 'Favorites'))}</div><div class="v num">${favs}</div></div>
+        <div class="card stat"><div class="k">${E(L('Nhạc đọc sách', 'Reading mood'))}</div><div class="v num">${readCnt}</div></div>
+      </div>
+
+      ${playing && playingYT ? `
+        <div class="card mb mus-player-card">
+          <div class="row between mb">
+            <div><b>▶ ${E(playing.title)}</b> <span class="mute">${E(playing.artist ? '— ' + playing.artist : '')}</span></div>
+            <div class="row" style="gap:6px">
+              <button type="button" class="btn s ${bgId === playing.id ? 'p' : ''}" data-musbg="${E(playing.id)}">🎧 ${E(bgId === playing.id ? L('Đang dùng khi đọc', 'Reading soundtrack') : L('Đặt làm nhạc đọc', 'Use while reading'))}</button>
+              <button type="button" class="btn s icon-btn" id="mus-stop-btn">×</button>
+            </div>
+          </div>
+          <div class="mus-yt-frame"><iframe src="${E(playingYT.embed)}" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>
+        </div>
+      ` : ''}
+
+      <div class="card mb">
+        <div class="row between wrap" style="gap:10px">
+          <input id="mus-q" class="grow" value="${E(musFilter.q)}" placeholder="${E(L('Tìm bài hát, nghệ sĩ, playlist YouTube…', 'Search track, artist, YouTube playlist…'))}">
+          <button type="button" class="btn p" id="mus-add-btn">+ ${E(L('Thêm YouTube', 'Add YouTube'))}</button>
+        </div>
+        <div class="bk-pills">
+          <button type="button" class="bk-pill ${musFilter.mood === 'all' ? 'on' : ''}" data-musmood="all"><span>${E(L('Tất cả', 'All'))}</span><em class="num">${items.length}</em></button>
+          ${MUS_MOODS.map(md => `<button type="button" class="bk-pill ${musFilter.mood === md.id ? 'on' : ''}" data-musmood="${md.id}"><span>${E(L(md.vi, md.en))}</span><em class="num">${items.filter(x => x.mood === md.id).length}</em></button>`).join('')}
+          <button type="button" class="bk-pill ${musFilter.mood === 'fav' ? 'on' : ''}" data-musmood="fav"><span>★ ${E(L('Yêu thích', 'Fav'))}</span><em class="num">${favs}</em></button>
+        </div>
+      </div>
+
+      ${(musFormOpen || ed) ? `
+        <div class="card mb">
+          <div class="row between mb"><b>${E(ed ? L('Sửa nhạc YouTube', 'Edit YouTube item') : L('Thêm nhạc / playlist YouTube', 'Add YouTube track / playlist'))}</b><button type="button" class="btn s" id="mus-cancel">${E(T('close'))}</button></div>
+          <div class="grid g2" style="gap:8px">
+            <input id="mus-title" value="${E(ed ? ed.title : '')}" placeholder="${E(L('Tên bài hát / playlist *', 'Title *'))}">
+            <input id="mus-artist" value="${E(ed ? (ed.artist || '') : '')}" placeholder="${E(L('Kênh / nghệ sĩ', 'Artist / channel'))}">
+            <input id="mus-url" value="${E(ed ? ed.url : '')}" placeholder="https://www.youtube.com/watch?v=... / playlist?list=...">
+            <select id="mus-mood">
+              ${MUS_MOODS.map(md => `<option value="${md.id}" ${(ed ? ed.mood : 'reading') === md.id ? 'selected' : ''}>${E(L(md.vi, md.en))}</option>`).join('')}
+            </select>
+          </div>
+          <div class="row between mt" style="gap:8px">
+            <label class="row" style="gap:6px;cursor:pointer;font-size:13px"><input type="checkbox" id="mus-fav" ${ed && ed.fav ? 'checked' : ''}> ★ ${E(L('Yêu thích', 'Favorite'))}</label>
+            <button type="button" class="btn p" id="mus-save">${E(T('save'))}</button>
+          </div>
+          <input id="mus-note" style="width:100%;margin-top:8px" value="${E(ed ? (ed.note || '') : '')}" placeholder="${E(L('Kỷ niệm / ghi chú ngắn…', 'Note / memory…'))}">
+        </div>
+      ` : ''}
+
+      ${shown.length ? `
+        <div class="mus-grid">
+          ${shown.map(m => {
+            const yt = parseYT(m.url);
+            const isBg = bgId === m.id;
+            return `
+              <article class="card mus-card ${playingMusId === m.id ? 'playing' : ''}">
+                <div class="mus-thumb" data-musplay="${E(m.id)}">
+                  ${yt && yt.thumb ? `<img src="${E(yt.thumb)}" alt="" loading="lazy">` : `<div class="mus-thumb-ph">🎵</div>`}
+                  <span class="mus-play-ico">▶</span>
+                  <span class="bk-status-pill st-reading">${E(MOOD_LBL(m.mood))}</span>
+                </div>
+                <div class="bk-info">
+                  <div class="bk-title" title="${E(m.title)}">${E(m.title)}</div>
+                  <div class="bk-author">${E(m.artist || (yt && yt.type === 'playlist' ? 'YouTube Playlist' : 'YouTube'))}</div>
+                  ${m.note ? `<div class="mv-note">${E(m.note)}</div>` : ''}
+                  <div class="bk-actions">
+                    <button type="button" class="btn p s grow" data-musplay="${E(m.id)}">▶ ${E(L('Nghe', 'Play'))}</button>
+                    <button type="button" class="btn s icon-btn ${isBg ? 'mv-fav-on' : ''}" data-musbg="${E(m.id)}" title="${E(L('Đặt làm nhạc đọc sách', 'Use while reading'))}">🎧</button>
+                    <button type="button" class="btn s icon-btn ${m.fav ? 'mv-fav-on' : ''}" data-musfav="${E(m.id)}">${m.fav ? '★' : '☆'}</button>
+                    <button type="button" class="btn s icon-btn" data-musedit="${E(m.id)}">✎</button>
+                    <button type="button" class="btn s icon-btn" data-musdel="${E(m.id)}">×</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="card empty-state" style="text-align:center;padding:36px 20px">
+          <div style="font-size:32px;margin-bottom:8px">🎧</div>
+          <div><b>${E(items.length ? L('Không tìm thấy bài phù hợp.', 'No matching tracks.') : L('Chưa có nhạc YouTube nào. Dán link YouTube để nghe ngay trong app!', 'No YouTube tracks yet. Paste a link to play inside Ambedo!'))}</b></div>
+        </div>
+      `}
+    `;
+  }
+
   A.mods.books = {
     id: 'books', order: 58, group: 'learn', icon: '📚',
     titleKey: 'tab_books', shortKey: 'tab_books_s', subKey: 'sub_books',
     render() {
-      const items = bk().items;
-      const total = items.length;
-      const readingCnt = items.filter(b => b.status === 'reading').length;
-      const doneCnt = items.filter(b => b.status === 'done').length;
-      const notesCnt = items.reduce((s, b) => s + ((b.notes || []).length + (b.highlights || []).length), 0);
-
-      const q = libFilter.q.trim().toLowerCase();
-      let shown = items.filter(b => {
-        if (libFilter.status !== 'all' && b.status !== libFilter.status) return false;
-        if (q && !(b.title || '').toLowerCase().includes(q) && !(b.author || '').toLowerCase().includes(q)) return false;
-        return true;
-      });
-      shown = shown.slice().sort((a, b) => {
-        if (libFilter.sort === 'added') return (b.addedAt || 0) - (a.addedAt || 0);
-        if (libFilter.sort === 'title') return (a.title || '').localeCompare(b.title || '');
-        if (libFilter.sort === 'prog') {
-          const pa = a.numPages ? a.currentPage / a.numPages : 0;
-          const pb = b.numPages ? b.currentPage / b.numPages : 0;
-          return pb - pa;
-        }
-        return (b.lastReadAt || 0) - (a.lastReadAt || 0);
-      });
-
-      const editBook = editingBookId ? getBook(editingBookId) : null;
-
-      return `
-        <input type="file" id="bk-file-inp" accept=".pdf,application/pdf" hidden>
-        <input type="file" id="bk-relink-inp" accept=".pdf,application/pdf" hidden>
-
-        <div class="grid g4 mb">
-          <div class="card stat"><div class="k">${E(T('bk_total'))}</div><div class="v num">${total}</div></div>
-          <div class="card stat"><div class="k">${E(T('bk_reading'))}</div><div class="v num">${readingCnt}</div></div>
-          <div class="card stat"><div class="k">${E(T('bk_done'))}</div><div class="v num">${doneCnt}</div></div>
-          <div class="card stat"><div class="k">${E(T('bk_notes_cnt'))}</div><div class="v num">${notesCnt}</div></div>
-        </div>
-
-        <div class="card mb bk-dropzone" id="bk-drop">
-          <div class="row between wrap" style="gap:10px">
-            <div class="row wrap" style="gap:8px;flex:1;min-width:220px">
-              <input id="bk-q" class="grow" value="${E(libFilter.q)}" placeholder="${E(T('bk_search_ph'))}">
-              <select id="bk-sort">
-                <option value="recent" ${libFilter.sort === 'recent' ? 'selected' : ''}>${E(T('bk_sort_recent'))}</option>
-                <option value="added" ${libFilter.sort === 'added' ? 'selected' : ''}>${E(T('bk_sort_added'))}</option>
-                <option value="title" ${libFilter.sort === 'title' ? 'selected' : ''}>${E(T('bk_sort_title'))}</option>
-                <option value="prog" ${libFilter.sort === 'prog' ? 'selected' : ''}>${E(T('bk_sort_prog'))}</option>
-              </select>
-            </div>
-            <button class="btn p" id="bk-add-btn">+ ${E(T('bk_add_pdf'))}</button>
-          </div>
-          <div class="tabs mt" style="margin-bottom:0">
-            ${['all', 'reading', 'want', 'done'].map(st => `<button class="tab ${libFilter.status === st ? 'on' : ''}" data-bkst="${st}">${E(T('bk_st_' + st))}</button>`).join('')}
-          </div>
-        </div>
-
-        ${editBook ? `
-          <div class="card mb bk-edit-card">
-            <div class="row between mb"><b>${E(T('bk_edit'))}</b><button class="btn s" id="bk-edit-cancel">${E(T('close'))}</button></div>
-            <div class="grid g3" style="gap:8px">
-              <input id="bk-ed-title" value="${E(editBook.title)}" placeholder="${E(T('bk_title_ph'))}">
-              <input id="bk-ed-author" value="${E(editBook.author || '')}" placeholder="${E(T('bk_author_ph'))}">
-              <select id="bk-ed-status">
-                <option value="reading" ${editBook.status === 'reading' ? 'selected' : ''}>${E(T('bk_st_reading'))}</option>
-                <option value="want" ${editBook.status === 'want' ? 'selected' : ''}>${E(T('bk_st_want'))}</option>
-                <option value="done" ${editBook.status === 'done' ? 'selected' : ''}>${E(T('bk_st_done'))}</option>
-              </select>
-            </div>
-            <div class="row mt" style="justify-content:flex-end;gap:8px">
-              <button class="btn p" id="bk-ed-save">${E(T('save'))}</button>
-            </div>
-          </div>
-        ` : ''}
-
-        ${shown.length ? `
-          <div class="bk-grid">
-            ${shown.map(b => {
-              const pct = b.numPages ? Math.min(100, Math.round((b.currentPage || 1) / b.numPages * 100)) : 0;
-              const nc = (b.notes || []).length + (b.highlights || []).length;
-              const bc = (b.bookmarks || []).length;
-              return `
-                <article class="card bk-card" data-bkcard="${E(b.id)}">
-                  <div class="bk-cover" data-open="${E(b.id)}">
-                    <img class="bk-cover-img" alt="" hidden>
-                    <div class="bk-cover-ph">
-                      <span class="bk-cover-ico">📖</span>
-                      <span class="bk-cover-title-ph">${E(b.title)}</span>
-                    </div>
-                    <span class="bk-status-pill st-${b.status}">${E(T('bk_st_' + b.status))}</span>
-                    <span class="bk-miss-badge" hidden>${E(T('bk_missing_local'))}</span>
-                  </div>
-                  <div class="bk-info">
-                    <div class="bk-title" title="${E(b.title)}">${E(b.title)}</div>
-                    <div class="bk-author">${E(b.author || T('bk_unknown_author'))}${b.fileSize ? ' · ' + fmtBytes(b.fileSize) : ''}</div>
-                    <div class="bk-prog">
-                      <div class="bar"><i style="width:${pct}%"></i></div>
-                      <div class="row between mute" style="font-size:11.5px;margin-top:4px">
-                        <span class="num">${b.numPages ? E(T('bk_page_prog', b.currentPage || 1, b.numPages)) : E(T('bk_no_pages'))}</span>
-                        <span class="num"><b>${pct}%</b></span>
-                      </div>
-                    </div>
-                    <div class="bk-meta mute" style="font-size:11.5px">
-                      🔖 ${bc} · 📝 ${nc}
-                    </div>
-                    <div class="bk-actions">
-                      <button class="btn p s grow" data-open="${E(b.id)}">${E(T('bk_open'))}</button>
-                      <button class="btn s icon-btn" data-relink="${E(b.id)}" title="${E(T('bk_relink'))}">📎</button>
-                      <button class="btn s icon-btn" data-exp="${E(b.id)}" title="${E(T('bk_export_md'))}">${A.svg('download', 14)}</button>
-                      <button class="btn s icon-btn" data-edit="${E(b.id)}" title="${E(T('bk_edit'))}">✎</button>
-                      <button class="btn s icon-btn" data-del="${E(b.id)}" title="${E(T('bk_del'))}">×</button>
-                    </div>
-                  </div>
-                </article>
-              `;
-            }).join('')}
-          </div>
-        ` : `
-          <div class="card empty-state" style="text-align:center;padding:36px 20px">
-            <div style="font-size:32px;margin-bottom:8px">📚</div>
-            <div><b>${E(items.length ? T('bk_no_match') : T('bk_empty'))}</b></div>
-            <div class="mute" style="font-size:12.5px;margin-top:6px">${E(T('bk_drop_hint'))}</div>
-          </div>
-        `}
-      `;
+      const tab = bk().activeTab || 'books';
+      return `${renderHubTabs()}${tab === 'movies' ? renderMoviesTab() : tab === 'music' ? renderMusicTab() : renderBooksTab()}`;
     },
     after() {
       const el = document.getElementById('view');
       if (!el) return;
-      const editBook = editingBookId ? getBook(editingBookId) : null;
+      el.querySelectorAll('[data-libtab]').forEach(btn => {
+        btn.onclick = () => { bk().activeTab = btn.dataset.libtab; A.save(); A.render(); };
+      });
+      const tab = bk().activeTab || 'books';
 
-      hydrateCovers(el);
+      if (tab === 'books') {
+        const editBook = editingBookId ? getBook(editingBookId) : null;
+        hydrateCovers(el);
+        const fileInp = el.querySelector('#bk-file-inp');
+        const relinkInp = el.querySelector('#bk-relink-inp');
+        let relinkTarget = '';
+        const addBtn = el.querySelector('#bk-add-btn');
+        if (addBtn) addBtn.onclick = () => fileInp.click();
+        if (fileInp) fileInp.onchange = () => { if (fileInp.files[0]) addPdfFile(fileInp.files[0]); fileInp.value = ''; };
+        if (relinkInp) relinkInp.onchange = () => { if (relinkInp.files[0] && relinkTarget) addPdfFile(relinkInp.files[0], relinkTarget); relinkInp.value = ''; relinkTarget = ''; };
 
-      const fileInp = el.querySelector('#bk-file-inp');
-      const relinkInp = el.querySelector('#bk-relink-inp');
-      let relinkTarget = '';
+        el.ondragover = e => { e.preventDefault(); const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.add('drag'); };
+        el.ondragleave = e => { if (!el.contains(e.relatedTarget)) { const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.remove('drag'); } };
+        el.ondrop = e => {
+          e.preventDefault();
+          const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.remove('drag');
+          const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) addPdfFile(f);
+        };
+        const qInp = el.querySelector('#bk-q');
+        let qt = null;
+        if (qInp) qInp.oninput = () => { libFilter.q = qInp.value; clearTimeout(qt); qt = setTimeout(() => A.render(), 180); };
+        const sortSel = el.querySelector('#bk-sort');
+        if (sortSel) sortSel.onchange = e => { libFilter.sort = e.target.value; A.render(); };
+        el.querySelectorAll('[data-bkst]').forEach(btn => btn.onclick = () => { libFilter.status = btn.dataset.bkst; A.render(); });
 
-      el.querySelector('#bk-add-btn').onclick = () => fileInp.click();
-      fileInp.onchange = () => { if (fileInp.files[0]) addPdfFile(fileInp.files[0]); fileInp.value = ''; };
-      relinkInp.onchange = () => { if (relinkInp.files[0] && relinkTarget) addPdfFile(relinkInp.files[0], relinkTarget); relinkInp.value = ''; relinkTarget = ''; };
-
-      // Drag and drop PDF anywhere on the module
-      el.ondragover = e => { e.preventDefault(); el.querySelector('#bk-drop').classList.add('drag'); };
-      el.ondragleave = e => { if (!el.contains(e.relatedTarget)) el.querySelector('#bk-drop').classList.remove('drag'); };
-      el.ondrop = e => {
-        e.preventDefault();
-        el.querySelector('#bk-drop').classList.remove('drag');
-        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (f) addPdfFile(f);
-      };
-
-      const qInp = el.querySelector('#bk-q');
-      let qt = null;
-      qInp.oninput = () => {
-        libFilter.q = qInp.value;
-        clearTimeout(qt);
-        qt = setTimeout(() => A.render(), 180);
-      };
-      el.querySelector('#bk-sort').onchange = e => { libFilter.sort = e.target.value; A.render(); };
-      el.querySelectorAll('[data-bkst]').forEach(btn => btn.onclick = () => { libFilter.status = btn.dataset.bkst; A.render(); });
-
-      if (editBook) {
-        el.querySelector('#bk-edit-cancel').onclick = () => { editingBookId = ''; A.render(); };
-        el.querySelector('#bk-ed-save').onclick = () => {
-          editBook.title = el.querySelector('#bk-ed-title').value.trim() || editBook.title;
-          editBook.author = el.querySelector('#bk-ed-author').value.trim();
-          editBook.status = el.querySelector('#bk-ed-status').value;
-          editingBookId = '';
+        if (editBook) {
+          el.querySelector('#bk-edit-cancel').onclick = () => { editingBookId = ''; A.render(); };
+          el.querySelector('#bk-ed-save').onclick = () => {
+            editBook.title = el.querySelector('#bk-ed-title').value.trim() || editBook.title;
+            editBook.author = el.querySelector('#bk-ed-author').value.trim();
+            editBook.status = el.querySelector('#bk-ed-status').value;
+            editingBookId = '';
+            A.save(); A.toast(T('bk_saved')); A.render();
+          };
+        }
+        el.onclick = e => {
+          const op = e.target.closest('[data-open]');
+          if (op) { openReader(op.dataset.open); return; }
+          const rl = e.target.closest('[data-relink]');
+          if (rl) { relinkTarget = rl.dataset.relink; relinkInp.click(); return; }
+          const ex = e.target.closest('[data-exp]');
+          if (ex) { const b = getBook(ex.dataset.exp); if (b) exportBookMarkdown(b); return; }
+          const ed = e.target.closest('[data-edit]');
+          if (ed) { editingBookId = ed.dataset.edit; A.render(); return; }
+          const dl = e.target.closest('[data-del]');
+          if (dl) {
+            const b = getBook(dl.dataset.del);
+            if (!b || !confirm(T('bk_del_confirm', b.title))) return;
+            bk().items = bk().items.filter(x => x.id !== b.id);
+            idbDel(IDB_FILES, b.id); idbDel(IDB_COVERS, b.id);
+            const u = coverUrlCache.get(b.id);
+            if (u && u.startsWith('blob:')) URL.revokeObjectURL(u);
+            coverUrlCache.delete(b.id); localFileExists.delete(b.id);
+            A.save(); A.toast(T('bk_deleted')); A.render();
+          }
+        };
+      } else if (tab === 'movies') {
+        const qInp = el.querySelector('#mv-q');
+        let qt = null;
+        if (qInp) qInp.oninput = () => { movFilter.q = qInp.value; clearTimeout(qt); qt = setTimeout(() => A.render(), 180); };
+        const sortSel = el.querySelector('#mv-sort');
+        if (sortSel) sortSel.onchange = e => { movFilter.sort = e.target.value; A.render(); };
+        el.querySelectorAll('[data-mvst]').forEach(btn => btn.onclick = () => { movFilter.status = btn.dataset.mvst; A.render(); });
+        const addBtn = el.querySelector('#mv-add-btn');
+        if (addBtn) addBtn.onclick = () => { movFormOpen = !movFormOpen; editMovId = ''; A.render(); };
+        const randBtn = el.querySelector('#mv-rand-btn');
+        if (randBtn) randBtn.onclick = () => {
+          const pool = bk().movies.filter(m => m.status === 'want');
+          const list = pool.length ? pool : bk().movies;
+          if (!list.length) return A.toast(L('Chưa có phim nào', 'No movies yet'));
+          const pick = list[Math.floor(Math.random() * list.length)];
+          A.toast('🎲 ' + pick.title + (pick.year ? ` (${pick.year})` : ''));
+        };
+        const cancel = el.querySelector('#mv-cancel');
+        if (cancel) cancel.onclick = () => { movFormOpen = false; editMovId = ''; A.render(); };
+        const save = el.querySelector('#mv-save');
+        if (save) save.onclick = () => {
+          const title = (el.querySelector('#mv-title').value || '').trim();
+          if (!title) return;
+          const data = {
+            title,
+            director: (el.querySelector('#mv-dir').value || '').trim(),
+            year: (el.querySelector('#mv-year').value || '').trim(),
+            genre: (el.querySelector('#mv-genre').value || '').trim(),
+            status: el.querySelector('#mv-status').value,
+            rating: (el.querySelector('#mv-rating').value || '').trim(),
+            ep: (el.querySelector('#mv-ep').value || '').trim(),
+            poster: (el.querySelector('#mv-poster').value || '').trim(),
+            note: (el.querySelector('#mv-note').value || '').trim(),
+            fav: !!el.querySelector('#mv-fav').checked
+          };
+          if (editMovId) {
+            const m = bk().movies.find(x => x.id === editMovId);
+            if (m) Object.assign(m, data);
+          } else {
+            bk().movies.unshift(Object.assign({ id: uid('mv'), addedAt: Date.now() }, data));
+          }
+          movFormOpen = false; editMovId = '';
           A.save(); A.toast(T('bk_saved')); A.render();
         };
+        el.onclick = e => {
+          const fav = e.target.closest('[data-mvfav]');
+          if (fav) { const m = bk().movies.find(x => x.id === fav.dataset.mvfav); if (m) { m.fav = !m.fav; A.save(); A.render(); } return; }
+          const ed = e.target.closest('[data-mvedit]');
+          if (ed) { editMovId = ed.dataset.mvedit; movFormOpen = true; A.render(); return; }
+          const dl = e.target.closest('[data-mvdel]');
+          if (dl) {
+            const m = bk().movies.find(x => x.id === dl.dataset.mvdel);
+            if (!m || !confirm(L(`Xóa phim "${m.title}"?`, `Delete "${m.title}"?`))) return;
+            bk().movies = bk().movies.filter(x => x.id !== m.id);
+            A.save(); A.render(); return;
+          }
+          const jd = e.target.closest('[data-mvdiary]');
+          if (jd) {
+            const m = bk().movies.find(x => x.id === jd.dataset.mvdiary);
+            if (!m) return;
+            if (!Array.isArray(S().diary)) S().diary = [];
+            S().diary.unshift({
+              id: uid('d'), date: U.today ? U.today() : new Date().toISOString().slice(0, 10), ts: Date.now(),
+              mood: 3, title: `🎬 ${m.title}${m.year ? ' (' + m.year + ')' : ''}`,
+              body: `${m.rating ? `★ ${m.rating}/10\n` : ''}${m.note || ''}`,
+              tags: ['phim'], fav: !!m.fav, music: ''
+            });
+            A.save(); A.toast(T('bk_sent_diary'));
+          }
+        };
+      } else {
+        const qInp = el.querySelector('#mus-q');
+        let qt = null;
+        if (qInp) qInp.oninput = () => { musFilter.q = qInp.value; clearTimeout(qt); qt = setTimeout(() => A.render(), 180); };
+        el.querySelectorAll('[data-musmood]').forEach(btn => btn.onclick = () => { musFilter.mood = btn.dataset.musmood; A.render(); });
+        const addBtn = el.querySelector('#mus-add-btn');
+        if (addBtn) addBtn.onclick = () => { musFormOpen = !musFormOpen; editMusId = ''; A.render(); };
+        const stopBtn = el.querySelector('#mus-stop-btn');
+        if (stopBtn) stopBtn.onclick = () => { playingMusId = ''; A.render(); };
+        const cancel = el.querySelector('#mus-cancel');
+        if (cancel) cancel.onclick = () => { musFormOpen = false; editMusId = ''; A.render(); };
+        const save = el.querySelector('#mus-save');
+        if (save) save.onclick = () => {
+          const title = (el.querySelector('#mus-title').value || '').trim();
+          const url = (el.querySelector('#mus-url').value || '').trim();
+          if (!title || !url) return;
+          if (!parseYT(url)) return A.toast(L('Link YouTube chưa hợp lệ', 'Invalid YouTube URL'));
+          const data = {
+            title, url,
+            artist: (el.querySelector('#mus-artist').value || '').trim(),
+            mood: el.querySelector('#mus-mood').value,
+            note: (el.querySelector('#mus-note').value || '').trim(),
+            fav: !!el.querySelector('#mus-fav').checked
+          };
+          if (editMusId) {
+            const m = bk().music.find(x => x.id === editMusId);
+            if (m) Object.assign(m, data);
+          } else {
+            bk().music.unshift(Object.assign({ id: uid('mus'), addedAt: Date.now() }, data));
+          }
+          musFormOpen = false; editMusId = '';
+          A.save(); A.toast(T('bk_saved')); A.render();
+        };
+        el.onclick = e => {
+          const pl = e.target.closest('[data-musplay]');
+          if (pl) { playingMusId = pl.dataset.musplay; A.render(); return; }
+          const bg = e.target.closest('[data-musbg]');
+          if (bg) { prefs().bgMusicId = bg.dataset.musbg; A.save(); A.toast(L('🎧 Đã đặt làm nhạc nền đọc sách', '🎧 Set as reading soundtrack')); A.render(); return; }
+          const fv = e.target.closest('[data-musfav]');
+          if (fv) { const m = bk().music.find(x => x.id === fv.dataset.musfav); if (m) { m.fav = !m.fav; A.save(); A.render(); } return; }
+          const ed = e.target.closest('[data-musedit]');
+          if (ed) { editMusId = ed.dataset.musedit; musFormOpen = true; A.render(); return; }
+          const dl = e.target.closest('[data-musdel]');
+          if (dl) {
+            const m = bk().music.find(x => x.id === dl.dataset.musdel);
+            if (!m || !confirm(L(`Xóa "${m.title}"?`, `Delete "${m.title}"?`))) return;
+            bk().music = bk().music.filter(x => x.id !== m.id);
+            if (playingMusId === m.id) playingMusId = '';
+            if (prefs().bgMusicId === m.id) prefs().bgMusicId = '';
+            A.save(); A.render();
+          }
+        };
       }
-
-      el.onclick = e => {
-        const op = e.target.closest('[data-open]');
-        if (op) { openReader(op.dataset.open); return; }
-        const rl = e.target.closest('[data-relink]');
-        if (rl) { relinkTarget = rl.dataset.relink; relinkInp.click(); return; }
-        const ex = e.target.closest('[data-exp]');
-        if (ex) { const b = getBook(ex.dataset.exp); if (b) exportBookMarkdown(b); return; }
-        const ed = e.target.closest('[data-edit]');
-        if (ed) { editingBookId = ed.dataset.edit; A.render(); return; }
-        const dl = e.target.closest('[data-del]');
-        if (dl) {
-          const b = getBook(dl.dataset.del);
-          if (!b || !confirm(T('bk_del_confirm', b.title))) return;
-          bk().items = bk().items.filter(x => x.id !== b.id);
-          idbDel(IDB_FILES, b.id);
-          idbDel(IDB_COVERS, b.id);
-          const u = coverUrlCache.get(b.id);
-          if (u && u.startsWith('blob:')) URL.revokeObjectURL(u);
-          coverUrlCache.delete(b.id);
-          localFileExists.delete(b.id);
-          A.save(); A.toast(T('bk_deleted')); A.render();
-        }
-      };
     }
   };
 })(window.A);

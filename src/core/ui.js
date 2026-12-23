@@ -244,6 +244,10 @@
     const root = document.documentElement;
     root.dataset.theme = resolved;
     root.classList.toggle('dark', DARK.includes(resolved));
+    const uip = Object.assign({ density: 'cozy', font: 'sans', cardStyle: 'glass' }, A.state.uiPrefs || {});
+    root.dataset.density = uip.density || 'cozy';
+    root.dataset.font = uip.font || 'sans';
+    root.dataset.card = uip.cardStyle || 'glass';
     applyGlass();
     root.lang = A.lang();
     if (A.state.accent) {

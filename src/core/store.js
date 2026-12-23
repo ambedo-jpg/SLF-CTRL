@@ -17,6 +17,12 @@ window.A = window.A || { mods: {}, util: {} };
       v: 3, appVersion: APP_VERSION, owner: 'Gia Hưng', updatedAt: 0,
       lang: 'vi', theme: 'light', accent: '', glass: true,
       glassOpts: { bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 },
+      uiPrefs: { density: 'cozy', font: 'sans', cardStyle: 'glass' },
+      homePrefs: {
+        order: ['finance', 'gym', 'books', 'schedule', 'timesheet', 'spanish', 'toeic', 'goals', 'quote', 'music'],
+        hidden: [],
+        showHero: true, showCharts: true, showQuick: true
+      },
       tabMeta: {}, tabOrder: [], hiddenTabs: [],
       tab: 'home', month: today().slice(0, 7),
       wallets: [
@@ -29,7 +35,7 @@ window.A = window.A || { mods: {}, util: {} };
       monthlyExtras: {}, timesheet: {}, goals: [], diary: [], schedule: [], scheduleDone: {}, schedulePrefs: {},
       diaryPrefs: { paper: 'lined', font: 'patrick', fontSize: 16 },
       wardrobe: { items: [], outfits: [], wishlist: [] },
-      books: { items: [], prefs: { theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc' } },
+      books: { items: [], movies: [], music: [], activeTab: 'books', prefs: { theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: '' } },
       gym: {
         plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
         logs: {}, body: [], goal: 3,
@@ -62,14 +68,24 @@ window.A = window.A || { mods: {}, util: {} };
     if (!m.schedulePrefs || typeof m.schedulePrefs !== 'object') m.schedulePrefs = {};
     if (m.glass === undefined) m.glass = true;
     m.glassOpts = Object.assign({ bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }, (raw && raw.glassOpts) || {});
+    m.uiPrefs = Object.assign({ density: 'cozy', font: 'sans', cardStyle: 'glass' }, (raw && raw.uiPrefs) || {});
+    m.homePrefs = Object.assign({
+      order: ['finance', 'gym', 'books', 'schedule', 'timesheet', 'spanish', 'toeic', 'goals', 'quote', 'music'],
+      hidden: [], showHero: true, showCharts: true, showQuick: true
+    }, (raw && raw.homePrefs) || {});
+    if (!Array.isArray(m.homePrefs.order)) m.homePrefs.order = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'spanish', 'toeic', 'goals', 'quote', 'music'];
+    if (!Array.isArray(m.homePrefs.hidden)) m.homePrefs.hidden = [];
     m.diaryPrefs = Object.assign({ paper: 'lined', font: 'patrick', fontSize: 16 }, (raw && raw.diaryPrefs) || {});
     m.wardrobe = Object.assign({ items: [], outfits: [], wishlist: [] }, (raw && raw.wardrobe) || {});
     if (!Array.isArray(m.wardrobe.items)) m.wardrobe.items = [];
     if (!Array.isArray(m.wardrobe.outfits)) m.wardrobe.outfits = [];
     if (!Array.isArray(m.wardrobe.wishlist)) m.wardrobe.wishlist = [];
-    m.books = Object.assign({ items: [], prefs: {} }, (raw && raw.books) || {});
+    m.books = Object.assign({ items: [], movies: [], music: [], activeTab: 'books', prefs: {} }, (raw && raw.books) || {});
     if (!Array.isArray(m.books.items)) m.books.items = [];
-    m.books.prefs = Object.assign({ theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc' }, (raw && raw.books && raw.books.prefs) || {});
+    if (!Array.isArray(m.books.movies)) m.books.movies = [];
+    if (!Array.isArray(m.books.music)) m.books.music = [];
+    if (!m.books.activeTab) m.books.activeTab = 'books';
+    m.books.prefs = Object.assign({ theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: '' }, (raw && raw.books && raw.books.prefs) || {});
     m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;
     return m;

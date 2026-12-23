@@ -1,15 +1,46 @@
 (function (A) {
   const U = A.util, S = () => A.state, E = U.esc, T = A.t;
+  const DEFAULT_ORDER = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'spanish', 'toeic', 'goals', 'quote', 'music'];
+  let customizing = false;
+  let dragId = '';
 
-  function ring(pct, label, value) {
+  const hp = () => {
+    const s = S();
+    if (!s.homePrefs || typeof s.homePrefs !== 'object') {
+      s.homePrefs = { order: DEFAULT_ORDER.slice(), hidden: [], showHero: true, showCharts: true, showQuick: true };
+    }
+    if (!Array.isArray(s.homePrefs.order)) s.homePrefs.order = DEFAULT_ORDER.slice();
+    // Ensure any newly added widgets appear in order
+    DEFAULT_ORDER.forEach(id => { if (!s.homePrefs.order.includes(id)) s.homePrefs.order.push(id); });
+    if (!Array.isArray(s.homePrefs.hidden)) s.homePrefs.hidden = [];
+    if (s.homePrefs.showHero === undefined) s.homePrefs.showHero = true;
+    if (s.homePrefs.showCharts === undefined) s.homePrefs.showCharts = true;
+    if (s.homePrefs.showQuick === undefined) s.homePrefs.showQuick = true;
+    return s.homePrefs;
+  };
+
+  const L = (vi, en) => A.lang() === 'en' ? en : vi;
+  const WIDGET_META = {
+    finance:   { icon: '💰', vi: 'Chi tiêu hôm nay', en: 'Spending today' },
+    gym:       { icon: '🏋️', vi: 'Gym hôm nay', en: 'Gym today' },
+    books:     { icon: '📚', vi: 'Sách đang đọc', en: 'Currently reading' },
+    schedule:  { icon: '🗓️', vi: 'Lịch trình hôm nay', en: "Today's schedule" },
+    timesheet: { icon: '⏱️', vi: 'Chấm công hôm nay', en: 'Timesheet today' },
+    spanish:   { icon: '🇪🇸', vi: 'Tiếng Tây Ban Nha', en: 'Spanish' },
+    toeic:     { icon: '📖', vi: 'TOEIC', en: 'TOEIC' },
+    goals:     { icon: '🎯', vi: 'Mục tiêu', en: 'Goals' },
+    quote:     { icon: '✨', vi: 'Trích dẫn ngẫu nhiên', en: 'Daily quote' },
+    music:     { icon: '🎧', vi: 'Nhạc YouTube', en: 'YouTube music' }
+  };
+
+  function ring(pct, label, value, extraBtn) {
     const r = 22, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct || 0));
     return `<div class="ring">
       <svg viewBox="0 0 52 52" aria-hidden="true"><circle class="trk" cx="26" cy="26" r="${r}" fill="none" stroke-width="6"/>
       <circle class="val" cx="26" cy="26" r="${r}" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}"/></svg>
-      <div><div class="sub">${E(label)}</div><b>${value}</b></div></div>`;
+      <div><div class="sub">${E(label)}</div><b>${value}</b>${extraBtn || ''}</div></div>`;
   }
 
-  // Daily spending for the last 7 days
   function bars7(t) {
     const days = Array.from({ length: 7 }, (_, i) => U.addDays(t, i - 6));
     const sums = days.map(d => S().transactions.filter(x => x.type === 'out' && x.date === d).reduce((a, x) => a + x.amount, 0));
@@ -18,7 +49,6 @@
       `<div class="b ${d === t ? 'today' : ''}" title="${d.slice(8)}/${d.slice(5, 7)}: ${U.vnd(sums[i])}"><i style="height:${Math.max(3, sums[i] / mx * 70)}px"></i><span>${E(dows[U.dow(d)])}</span></div>`).join('')}</div>`;
   }
 
-  // 16-week activity heatmap: gym done, Spanish, TOEIC, step target hit
   function heat(t) {
     const s = S(), stepT = Number(s.gym.stepTarget) || 8000;
     const mon = U.addDays(t, -((U.dow(t) + 6) % 7)), start = U.addDays(mon, -15 * 7);
@@ -32,6 +62,104 @@
     }
     return `<div class="heat" role="img" aria-label="${E(T('home_activity'))}">${cells}</div>
       <div class="heat-legend">${E(T('home_less'))} <i></i><i style="background:color-mix(in srgb,var(--acc) 30%,var(--line))"></i><i style="background:color-mix(in srgb,var(--acc) 55%,var(--line))"></i><i style="background:color-mix(in srgb,var(--acc) 78%,var(--line))"></i><i style="background:var(--acc)"></i> ${E(T('home_more'))}</div>`;
+  }
+
+  function pickQuote() {
+    const s = S();
+    const pool = [];
+    const books = (s.books && Array.isArray(s.books.items)) ? s.books.items : [];
+    books.forEach(b => (b.highlights || []).forEach(h => {
+      if (h && h.text) pool.push({ text: h.text, src: b.title + (h.page ? ` · p.${h.page}` : '') });
+    }));
+    if (!pool.length) {
+      return { text: L('Đọc một chút mỗi ngày, đi rất xa sau một năm.', 'Read a little each day, go very far in a year.'), src: 'Ambedo' };
+    }
+    const daySeed = Number(U.today().replace(/-/g, '')) || 1;
+    return pool[daySeed % pool.length];
+  }
+
+  function todayScheduleCount(t) {
+    const s = S();
+    const arr = Array.isArray(s.schedule) ? s.schedule : [];
+    const dow = U.dow(t);
+    const matches = arr.filter(ev => {
+      if (!ev) return false;
+      if (ev.date === t) return true;
+      if (ev.day !== undefined && Number(ev.day) === dow) return true;
+      return false;
+    }).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+    return matches;
+  }
+
+  function renderWidget(id, ctx) {
+    const s = S();
+    const card = (go, title, big, sub, extra) => `
+      <div class="card home-wcard ${customizing ? 'is-edit' : ''}" data-go="${go}" data-wid="${id}" ${customizing ? 'draggable="true"' : 'tabindex="0" role="link"'}>
+        <div class="row sp home-whead">
+          <div class="sub">${A.mods[go] ? A.tabIcon(A.mods[go], 15) : ''} ${E(title)}</div>
+          ${extra || ''}
+        </div>
+        <div class="big num home-wbig">${big}</div>
+        <div class="sub home-wsub">${sub}</div>
+      </div>`;
+
+    if (id === 'finance') {
+      return card('finance', T('home_spend'), ctx.safe === null ? E(T('home_set_budget')) : U.vnd(ctx.safe), E(T('home_assets', U.vnd(ctx.total), U.vnd(ctx.st.out))));
+    }
+    if (id === 'gym') {
+      return card('gym', T('home_gym'), ctx.gl && ctx.gl.done ? E(T('home_gym_done', ctx.gl.type)) : E(ctx.gp), E(T('home_gym_sub', ctx.wk, s.gym.goal, A.gym.gymStreak())));
+    }
+    if (id === 'timesheet') {
+      return card('timesheet', T('home_ts'), ctx.tsN ? E(T('home_ts_periods', ctx.tsN)) : E(T('home_ts_none')), E(T('home_ts_sub', U.vnd(A.timesheetStats(ctx.ym).total))));
+    }
+    if (id === 'spanish') {
+      return card('spanish', T('home_es'), E(T('home_due_cards', ctx.due)), E(T('home_es_sub', U.streakNow('es'), A.es.learned(), A.es.total)));
+    }
+    if (id === 'toeic') {
+      return card('toeic', T('home_toeic'), E(T('home_due_cards', ctx.td)), ctx.dl === null ? E(T('home_no_exam')) : ctx.dl > 0 ? E(T('home_days_left', ctx.dl)) : E(T('home_exam_passed')));
+    }
+    if (id === 'goals') {
+      return card('goals', T('home_goals'), E(T('home_goals_open', s.goals.filter(g => !g.completed).length)), E(T('home_goals_done', s.goals.filter(g => g.completed).length)));
+    }
+    if (id === 'books') {
+      const items = (s.books && Array.isArray(s.books.items)) ? s.books.items : [];
+      const reading = items.filter(b => b.status === 'reading').sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0))[0] || items[0];
+      if (!reading) {
+        return card('books', L('Sách đang đọc', 'Reading'), L('Chưa có sách', 'No books'), L('Bấm để thêm PDF đầu tiên', 'Tap to add your first PDF'));
+      }
+      const pct = reading.numPages ? Math.min(100, Math.round((reading.currentPage || 1) / reading.numPages * 100)) : 0;
+      return `
+        <div class="card home-wcard ${customizing ? 'is-edit' : ''}" data-go="books" data-wid="books" ${customizing ? 'draggable="true"' : 'tabindex="0" role="link"'}>
+          <div class="sub">📚 ${E(L('Sách đang đọc', 'Currently reading'))}</div>
+          <div class="home-wtitle" title="${E(reading.title)}">${E(reading.title)}</div>
+          <div class="bar" style="margin:6px 0 4px"><i style="width:${pct}%"></i></div>
+          <div class="row sp sub"><span class="num">${reading.numPages ? `${reading.currentPage || 1}/${reading.numPages}` : '—'}</span><b class="num">${pct}%</b></div>
+        </div>`;
+    }
+    if (id === 'schedule') {
+      const evs = todayScheduleCount(ctx.t);
+      const next = evs[0];
+      return card('schedule', L('Lịch trình hôm nay', "Today's schedule"),
+        evs.length ? E(L(`${evs.length} mục`, `${evs.length} items`)) : E(L('Trống lịch', 'Clear day')),
+        next ? E(`${next.start ? next.start + ' · ' : ''}${next.title || next.name || ''}`) : E(L('Chưa có sự kiện hôm nay', 'No events today')));
+    }
+    if (id === 'quote') {
+      const q = pickQuote();
+      return `
+        <div class="card home-wcard home-quote ${customizing ? 'is-edit' : ''}" data-go="books" data-wid="quote" ${customizing ? 'draggable="true"' : 'tabindex="0" role="link"'}>
+          <div class="sub">✨ ${E(L('Trích dẫn', 'Quote'))}</div>
+          <div class="home-quote-txt">"${E(q.text.slice(0, 120))}${q.text.length > 120 ? '…' : ''}"</div>
+          <div class="sub">— ${E(q.src)}</div>
+        </div>`;
+    }
+    if (id === 'music') {
+      const tracks = (s.books && Array.isArray(s.books.music)) ? s.books.music : [];
+      const cur = tracks.find(x => x.id === (s.books.prefs && s.books.prefs.bgMusicId)) || tracks[0];
+      return card('books', L('Nhạc YouTube', 'YouTube music'),
+        cur ? E(cur.title.slice(0, 26)) : E(L('Chưa lưu', 'Empty')),
+        cur ? E(`${cur.artist || 'YouTube'} · ${cur.mood || L('Chill', 'Chill')}`) : E(L('Thêm playlist ở Thư viện', 'Add playlist in Library')));
+    }
+    return '';
   }
 
   A.mods.home = {
@@ -55,13 +183,8 @@
       const h = new Date().getHours();
       const hi = T(h < 11 ? 'home_hi_morning' : h < 18 ? 'home_hi_afternoon' : 'home_hi_evening', (s.owner || '').split(' ').pop() || 'bạn');
       const fmt = n => Number(n || 0).toLocaleString('vi-VN');
-
-      const card = (go, title, big, sub) => `
-        <div class="card" data-go="${go}" tabindex="0" role="link">
-          <div class="sub">${A.tabIcon(A.mods[go], 15)} ${E(title)}</div>
-          <div class="big num" style="font-size:20px">${big}</div>
-          <div class="sub">${sub}</div>
-        </div>`;
+      const p = hp();
+      const ctx = { t, ym, st, safe, total, gp, gl, tsN, due, td, dl, wk };
 
       const chips = [
         U.streakNow('es') ? `<span class="chip">${A.svg('flame', 14)} ${E(T('home_streak_es'))}: ${U.streakNow('es')}</span>` : '',
@@ -74,40 +197,144 @@
           <button class="btn s p" data-go="settings">${E(T('home_banner_btn'))}</button>
           <button class="btn s" data-act="hidebanner">${E(T('dismiss'))}</button></div>` : '';
 
-      return `${banner}
+      const customPanel = customizing ? `
+        <div class="card home-cust">
+          <div class="row sp" style="margin-bottom:10px">
+            <b>${E(L('Tùy chỉnh trang Today', 'Customize Today'))}</b>
+            <div class="row" style="gap:6px">
+              <button type="button" class="btn s" data-act="resetcust">${E(L('Mặc định', 'Reset'))}</button>
+              <button type="button" class="btn s p" data-act="togglecust">${E(L('Xong', 'Done'))}</button>
+            </div>
+          </div>
+          <div class="row wrap" style="gap:14px;margin-bottom:12px;font-size:12.5px">
+            <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-chg="hpref" data-k="showHero" ${p.showHero ? 'checked' : ''}> ${E(L('Lời chào & Vòng chỉ số', 'Hero & Rings'))}</label>
+            <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-chg="hpref" data-k="showQuick" ${p.showQuick ? 'checked' : ''}> ${E(L('Thanh ghi nhanh', 'Quick add'))}</label>
+            <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-chg="hpref" data-k="showCharts" ${p.showCharts ? 'checked' : ''}> ${E(L('Biểu đồ 7 ngày & Heatmap', 'Charts & Heatmap'))}</label>
+          </div>
+          <div class="sub" style="margin-bottom:6px">${E(L('Bật/tắt & sắp xếp các ô (kéo thả hoặc bấm ↑/↓):', 'Toggle & reorder widgets (drag or ↑/↓):'))}</div>
+          <div class="home-cust-list">
+            ${p.order.map((wid, i) => {
+              const meta = WIDGET_META[wid] || { icon: '◻️', vi: wid, en: wid };
+              const vis = !p.hidden.includes(wid);
+              return `<div class="home-cust-row">
+                <label class="row grow" style="gap:8px;cursor:pointer">
+                  <input type="checkbox" data-chg="wtoggle" data-wid="${wid}" ${vis ? 'checked' : ''}>
+                  <span>${meta.icon}</span>
+                  <span><b>${E(L(meta.vi, meta.en))}</b></span>
+                </label>
+                <div class="row" style="gap:4px">
+                  <button type="button" class="btn s icon-btn" data-act="wup" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="btn s icon-btn" data-act="wdown" data-i="${i}" ${i === p.order.length - 1 ? 'disabled' : ''}>↓</button>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>` : '';
+
+      const heroHtml = p.showHero ? `
       <div class="card hero">
-        <h2>${E(hi)} 👋</h2>
-        <div class="sub">${safe === null ? E(T('home_set_budget')) : E(T('home_spend')) + ': <b class="acc num">' + U.vnd(safe) + '</b>'}</div>
+        <div class="row sp" style="align-items:flex-start;gap:10px">
+          <div>
+            <h2>${E(hi)} 👋</h2>
+            <div class="sub">${safe === null ? E(T('home_set_budget')) : E(T('home_spend')) + ': <b class="acc num">' + U.vnd(safe) + '</b>'}</div>
+          </div>
+          <button type="button" class="btn s ${customizing ? 'p' : ''}" data-act="togglecust" title="${E(L('Tùy chỉnh Today', 'Customize Today'))}">✎ ${E(L('Tùy chỉnh', 'Customize'))}</button>
+        </div>
         <div class="rings">
           ${ring((dy.steps || 0) / stepT, T('home_steps'), `${fmt(dy.steps)}<span class="sub"> / ${fmt(stepT)}</span>`)}
-          ${ring((dy.water || 0) / waterT, T('home_water'), `${fmt(dy.water)}<span class="sub"> / ${fmt(waterT)}ml</span>`)}
+          ${ring((dy.water || 0) / waterT, T('home_water'), `${fmt(dy.water)}<span class="sub"> / ${fmt(waterT)}ml</span>`, `<button type="button" class="home-mini-pill" data-act="addwater">+250ml</button>`)}
           ${ring(wk / goal, T('home_week'), `${wk}<span class="sub"> / ${goal}</span>`)}
         </div>
         ${chips ? `<div class="chips">${chips}</div>` : ''}
-      </div>
+      </div>` : `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button type="button" class="btn s ${customizing ? 'p' : ''}" data-act="togglecust">✎ ${E(L('Tùy chỉnh', 'Customize'))}</button></div>`;
+
+      const quickHtml = p.showQuick ? `
       <form data-form="quick" class="card row">
         <input name="q" class="grow" placeholder="${E(T('home_quick_ph'))}" autocomplete="off" required aria-label="${E(T('home_quick_ph'))}">
         <button class="btn p">${E(T('home_quick_btn'))}</button>
-      </form>
+      </form>` : '';
+
+      const chartsHtml = p.showCharts ? `
       <div class="grid g2">
         <div class="card" data-go="finance" tabindex="0" role="link">
           <div class="row sp"><h3 style="margin:0">${E(T('home_spend7'))}</h3><span class="sub num">${U.vnd(st.out)}</span></div>
           ${bars7(t)}
         </div>
         <div class="card"><h3 style="margin:0">${E(T('home_activity'))}</h3>${heat(t)}</div>
-      </div>
-      <div class="grid g3 mini-cards">
-        ${card('finance', T('home_spend'), safe === null ? E(T('home_set_budget')) : U.vnd(safe), E(T('home_assets', U.vnd(total), U.vnd(st.out))))}
-        ${card('gym', T('home_gym'), gl && gl.done ? E(T('home_gym_done', gl.type)) : E(gp), E(T('home_gym_sub', wk, s.gym.goal, A.gym.gymStreak())))}
-        ${card('timesheet', T('home_ts'), tsN ? E(T('home_ts_periods', tsN)) : E(T('home_ts_none')), E(T('home_ts_sub', U.vnd(A.timesheetStats(ym).total))))}
-        ${card('spanish', T('home_es'), E(T('home_due_cards', due)), E(T('home_es_sub', U.streakNow('es'), A.es.learned(), A.es.total)))}
-        ${card('toeic', T('home_toeic'), E(T('home_due_cards', td)), dl === null ? E(T('home_no_exam')) : dl > 0 ? E(T('home_days_left', dl)) : E(T('home_exam_passed')))}
-        ${card('goals', T('home_goals'), E(T('home_goals_open', s.goals.filter(g => !g.completed).length)), E(T('home_goals_done', s.goals.filter(g => g.completed).length)))}
+      </div>` : '';
+
+      const widgets = p.order.filter(id => !p.hidden.includes(id)).map(id => renderWidget(id, ctx)).join('');
+
+      return `${banner}${customPanel}${heroHtml}${quickHtml}${chartsHtml}
+      <div class="grid g3 mini-cards home-wgrid" id="home-wgrid">
+        ${widgets}
       </div>`;
+    },
+    after() {
+      const grid = document.getElementById('home-wgrid');
+      if (!grid || !customizing) return;
+      grid.querySelectorAll('.home-wcard').forEach(el => {
+        el.ondragstart = e => {
+          dragId = el.dataset.wid;
+          el.classList.add('dragging');
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        };
+        el.ondragend = () => {
+          dragId = '';
+          el.classList.remove('dragging');
+          grid.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+        };
+        el.ondragover = e => { e.preventDefault(); if (dragId && dragId !== el.dataset.wid) el.classList.add('drag-over'); };
+        el.ondragleave = () => el.classList.remove('drag-over');
+        el.ondrop = e => {
+          e.preventDefault();
+          el.classList.remove('drag-over');
+          const targetId = el.dataset.wid;
+          if (!dragId || dragId === targetId) return;
+          const ord = hp().order;
+          const from = ord.indexOf(dragId), to = ord.indexOf(targetId);
+          if (from === -1 || to === -1) return;
+          const [moved] = ord.splice(from, 1);
+          ord.splice(to, 0, moved);
+          A.save(); A.render();
+        };
+      });
     },
     on: {
       quick: d => A.mods.finance.on.quick(d),
-      hidebanner: () => { A.ui.hideSyncBanner = true; A.saveUI(); A.render(); return false; }
+      hidebanner: () => { A.ui.hideSyncBanner = true; A.saveUI(); A.render(); return false; },
+      togglecust: () => { customizing = !customizing; A.render(); return false; },
+      resetcust: () => {
+        S().homePrefs = { order: DEFAULT_ORDER.slice(), hidden: [], showHero: true, showCharts: true, showQuick: true };
+        A.save(); A.render(); return false;
+      },
+      hpref: el => {
+        hp()[el.dataset.k] = !!el.checked;
+        A.save(); A.render(); return false;
+      },
+      wtoggle: el => {
+        const wid = el.dataset.wid, p = hp();
+        if (el.checked) p.hidden = p.hidden.filter(x => x !== wid);
+        else if (!p.hidden.includes(wid)) p.hidden.push(wid);
+        A.save(); A.render(); return false;
+      },
+      wup: el => {
+        const i = Number(el.dataset.i), ord = hp().order;
+        if (i > 0) { [ord[i - 1], ord[i]] = [ord[i], ord[i - 1]]; A.save(); A.render(); }
+        return false;
+      },
+      wdown: el => {
+        const i = Number(el.dataset.i), ord = hp().order;
+        if (i < ord.length - 1) { [ord[i + 1], ord[i]] = [ord[i], ord[i + 1]]; A.save(); A.render(); }
+        return false;
+      },
+      addwater: () => {
+        const t = U.today();
+        if (!S().gym.daily) S().gym.daily = {};
+        if (!S().gym.daily[t]) S().gym.daily[t] = { steps: 0, water: 0 };
+        S().gym.daily[t].water = (Number(S().gym.daily[t].water) || 0) + 250;
+        A.save(); A.toast('+250ml 💧'); A.render(); return false;
+      }
     }
   };
 })(window.A);

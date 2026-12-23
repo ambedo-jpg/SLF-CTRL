@@ -154,6 +154,16 @@
           <input type="color" value="${E(s.accent || '#ea580c')}" data-chg="accent">
           ${s.accent ? `<button class="btn s" data-act="resetaccent">${E(T('set_accent_auto'))}</button>` : `<span class="sub">${E(T('set_accent_auto'))}</span>`}
         </div>
+        ${(() => {
+          const uip = Object.assign({ density: 'cozy', font: 'sans', cardStyle: 'glass' }, s.uiPrefs || {});
+          const L = (vi, en) => A.lang() === 'en' ? en : vi;
+          const grp = (k, lbl, opts) => `<div class="uip-row"><span class="sub">${E(lbl)}</span><div class="uip-seg">${opts.map(([v, lb]) => `<button type="button" class="btn s ${uip[k] === v ? 'on p' : ''}" data-act="setuip" data-k="${k}" data-v="${v}">${E(lb)}</button>`).join('')}</div></div>`;
+          return `<div class="uip-box">
+            ${grp('density', L('Mật độ hiển thị', 'Density'), [['cozy', L('Thoáng', 'Cozy')], ['compact', L('Gọn', 'Compact')]])}
+            ${grp('font', L('Phông chữ toàn app', 'App font'), [['sans', L('Hiện đại', 'Modern')], ['serif', L('Sách (Lora)', 'Serif')], ['mono', 'Mono']])}
+            ${grp('cardStyle', L('Kiểu thẻ (Card)', 'Card style'), [['glass', L('Kính mờ', 'Glass')], ['flat', L('Phẳng', 'Flat')], ['elevated', L('Đổ bóng mềm', 'Soft shadow')]])}
+          </div>`;
+        })()}
         <label class="row sp" style="padding-top:10px;border-top:1px solid var(--line);cursor:pointer">
           <div><b>${E(T('set_glass'))}</b><div class="sub">${E(T('set_glass_desc'))}</div></div>
           <input type="checkbox" data-chg="setglass" ${s.glass !== false ? 'checked' : ''}>
@@ -282,6 +292,9 @@
       settheme: el => { S().theme = el.dataset.v; },
       accent: el => { S().accent = el.value; },
       resetaccent: () => { S().accent = ''; },
+      setuip: el => {
+        S().uiPrefs = Object.assign({ density: 'cozy', font: 'sans', cardStyle: 'glass' }, S().uiPrefs || {}, { [el.dataset.k]: el.dataset.v });
+      },
       setglass: el => { S().glass = el.checked; },
       setbg: el => {
         S().glassOpts = Object.assign({}, S().glassOpts, { bg: el.dataset.v });
