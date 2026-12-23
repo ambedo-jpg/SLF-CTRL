@@ -1276,11 +1276,7 @@
   A.mods.books = {
     id: 'books', order: 58, group: 'learn', icon: '📚',
     titleKey: 'tab_books', shortKey: 'tab_books_s', subKey: 'sub_books',
-    fab: () => {
-      const inp = document.getElementById('bk-file-inp');
-      if (inp) inp.click();
-    },
-    render(el) {
+    render() {
       const items = bk().items;
       const total = items.length;
       const readingCnt = items.filter(b => b.status === 'reading').length;
@@ -1306,7 +1302,7 @@
 
       const editBook = editingBookId ? getBook(editingBookId) : null;
 
-      el.innerHTML = `
+      return `
         <input type="file" id="bk-file-inp" accept=".pdf,application/pdf" hidden>
         <input type="file" id="bk-relink-inp" accept=".pdf,application/pdf" hidden>
 
@@ -1403,6 +1399,11 @@
           </div>
         `}
       `;
+    },
+    after() {
+      const el = document.getElementById('view');
+      if (!el) return;
+      const editBook = editingBookId ? getBook(editingBookId) : null;
 
       hydrateCovers(el);
 
