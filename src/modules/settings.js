@@ -369,9 +369,11 @@
       export: () => {
         const b = new Blob([JSON.stringify(S(), null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(b);
+        const url = URL.createObjectURL(b);
+        a.href = url;
         a.download = `ambedo-v${A.APP_VERSION}-${U.today()}.json`;
         a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         return false;
       },
       import: el => {

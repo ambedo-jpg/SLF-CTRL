@@ -1,0 +1,1473 @@
+// Books & PDF Reader module — personal bookshelf + desktop book-page reader.
+// Metadata/progress/bookmarks/notes/highlights live in A.state.books (syncs via Gist).
+// PDF binaries & cover thumbnails live in IndexedDB ('ambedo_books_db') to keep localStorage & sync tiny.
+(function (A) {
+  const U = A.util, S = () => A.state, E = U.esc;
+  const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174';
+  const IDB_NAME = 'ambedo_books_db';
+  const IDB_FILES = 'files';
+  const IDB_COVERS = 'covers';
+
+  const HL_COLORS = [
+    { id: 'yellow', hex: '#fde047', bg: 'rgba(250, 204, 21, 0.36)' },
+    { id: 'green', hex: '#4ade80', bg: 'rgba(74, 222, 128, 0.32)' },
+    { id: 'blue', hex: '#60a5fa', bg: 'rgba(96, 165, 250, 0.32)' },
+    { id: 'pink', hex: '#f472b6', bg: 'rgba(244, 114, 182, 0.32)' }
+  ];
+  const HL_MAP = Object.fromEntries(HL_COLORS.map(c => [c.id, c]));
+
+  const FB = {
+    vi: {
+      bk_add_pdf: 'Thêm PDF', bk_drop_hint: 'Kéo thả file PDF vào đây hoặc bấm "Thêm PDF" để bắt đầu kệ sách của bạn.',
+      bk_total: 'Tổng sách', bk_reading: 'Đang đọc', bk_done: 'Đã xong', bk_notes_cnt: 'Ghi chú & HL',
+      bk_st_all: 'Tất cả', bk_st_reading: 'Đang đọc', bk_st_want: 'Muốn đọc', bk_st_done: 'Đã xong',
+      bk_search_ph: 'Tìm tên sách, tác giả…',
+      bk_sort_recent: 'Đọc gần đây', bk_sort_added: 'Mới thêm', bk_sort_title: 'Tên A–Z', bk_sort_prog: 'Tiến độ',
+      bk_empty: 'Kệ sách đang trống. Thêm bản PDF đầu tiên của bạn nhé.',
+      bk_no_match: 'Không có sách nào khớp bộ lọc.',
+      bk_open: 'Đọc', bk_relink: 'Nạp lại PDF', bk_missing_local: 'Chưa có file trên máy này',
+      bk_edit: 'Sửa thông tin', bk_del: 'Xóa', bk_del_confirm: 'Xóa "{0}" cùng toàn bộ bookmark/note/highlight?',
+      bk_export_md: 'Xuất Markdown', bk_page_prog: 'Trang {0}/{1}', bk_no_pages: 'Chưa rõ số trang',
+      bk_author_ph: 'Tác giả (tùy chọn)', bk_title_ph: 'Tên sách',
+      bk_saved: 'Đã lưu', bk_deleted: 'Đã xóa sách', bk_added: 'Đã thêm "{0}"',
+      bk_loading_pdfjs: 'Đang tải trình đọc PDF…', bk_pdf_err: 'Không đọc được file PDF này (kiểm tra mạng hoặc file).',
+      bk_relinked: 'Đã nạp lại file PDF!', bk_invalid_pdf: 'Vui lòng chọn file .pdf hợp lệ.',
+      bk_back: 'Kệ sách', bk_mode_spread: '2 trang', bk_mode_single: '1 trang', bk_mode_scroll: 'Cuộn dọc',
+      bk_theme_paper: 'Trắng', bk_theme_sepia: 'Giấy vàng', bk_theme_dusk: 'Dịu tối', bk_theme_night: 'Đêm',
+      bk_fit_page: 'Vừa trang', bk_fit_width: 'Vừa ngang', bk_bm_add: 'Bookmark', bk_bm_on: 'Đã đánh dấu',
+      bk_note_add: '+ Note', bk_find: 'Tìm trong sách', bk_find_ph: 'Tìm từ khóa…', bk_find_none: '0 kết quả',
+      bk_panel_toc: 'Mục lục', bk_panel_bm: 'Bookmark', bk_panel_notes: 'Note & HL',
+      bk_toc_empty: 'File PDF này không có mục lục nhúng.', bk_bm_empty: 'Chưa có bookmark nào. Bấm phím B để đánh dấu trang hiện tại.',
+      bk_notes_empty: 'Chưa có ghi chú hay highlight nào. Bôi đen chữ trên trang để highlight, hoặc bấm "+ Note".',
+      bk_bm_prompt: 'Nhãn bookmark cho trang {0} (tùy chọn):', bk_bm_added: 'Đã bookmark trang {0}',
+      bk_bm_removed: 'Đã gỡ bookmark', bk_note_prompt: 'Ghi chú cho trang {0}:', bk_note_added: 'Đã lưu ghi chú',
+      bk_hl_note_ph: 'Thêm ghi chú cho đoạn highlight…', bk_hl_saved: 'Đã lưu highlight', bk_hl_deleted: 'Đã xóa highlight',
+      bk_copy: 'Copy', bk_copied: 'Đã copy', bk_to_diary: 'Chép sang Nhật ký', bk_sent_diary: 'Đã gửi trích dẫn sang Nhật ký!',
+      bk_filter_all: 'Tất cả', bk_filter_hl: 'Highlight', bk_filter_note: 'Note',
+      bk_fullscreen: 'Toàn màn hình', bk_focus: 'Ẩn thanh công cụ (H)', bk_shortcuts: 'Phím tắt: ←/→ lật trang · B bookmark · N note · Ctrl+F tìm · H ẩn thanh · F toàn màn hình · Esc đóng',
+      bk_page_lbl: 'Trang', bk_unknown_author: 'Chưa rõ tác giả', bk_exported: 'Đã xuất file Markdown'
+    },
+    en: {
+      bk_add_pdf: 'Add PDF', bk_drop_hint: 'Drop a PDF file here or click "Add PDF" to start your bookshelf.',
+      bk_total: 'Books', bk_reading: 'Reading', bk_done: 'Finished', bk_notes_cnt: 'Notes & HL',
+      bk_st_all: 'All', bk_st_reading: 'Reading', bk_st_want: 'Want to read', bk_st_done: 'Finished',
+      bk_search_ph: 'Search title, author…',
+      bk_sort_recent: 'Recently read', bk_sort_added: 'Recently added', bk_sort_title: 'Title A–Z', bk_sort_prog: 'Progress',
+      bk_empty: 'Your shelf is empty. Add your first PDF book.',
+      bk_no_match: 'No books match your filters.',
+      bk_open: 'Read', bk_relink: 'Re-link PDF', bk_missing_local: 'File not on this device',
+      bk_edit: 'Edit info', bk_del: 'Delete', bk_del_confirm: 'Delete "{0}" along with all bookmarks/notes/highlights?',
+      bk_export_md: 'Export Markdown', bk_page_prog: 'Page {0}/{1}', bk_no_pages: 'Unknown pages',
+      bk_author_ph: 'Author (optional)', bk_title_ph: 'Book title',
+      bk_saved: 'Saved', bk_deleted: 'Book deleted', bk_added: 'Added "{0}"',
+      bk_loading_pdfjs: 'Loading PDF reader…', bk_pdf_err: 'Could not open this PDF (check connection or file).',
+      bk_relinked: 'PDF re-linked!', bk_invalid_pdf: 'Please select a valid .pdf file.',
+      bk_back: 'Library', bk_mode_spread: '2-page', bk_mode_single: '1-page', bk_mode_scroll: 'Scroll',
+      bk_theme_paper: 'Paper', bk_theme_sepia: 'Sepia', bk_theme_dusk: 'Dusk', bk_theme_night: 'Night',
+      bk_fit_page: 'Fit page', bk_fit_width: 'Fit width', bk_bm_add: 'Bookmark', bk_bm_on: 'Bookmarked',
+      bk_note_add: '+ Note', bk_find: 'Find in book', bk_find_ph: 'Search text…', bk_find_none: '0 matches',
+      bk_panel_toc: 'Contents', bk_panel_bm: 'Bookmarks', bk_panel_notes: 'Notes & HL',
+      bk_toc_empty: 'No embedded outline in this PDF.', bk_bm_empty: 'No bookmarks yet. Press B to bookmark this page.',
+      bk_notes_empty: 'No notes or highlights yet. Select text on a page to highlight, or click "+ Note".',
+      bk_bm_prompt: 'Bookmark label for page {0} (optional):', bk_bm_added: 'Bookmarked page {0}',
+      bk_bm_removed: 'Bookmark removed', bk_note_prompt: 'Note for page {0}:', bk_note_added: 'Note saved',
+      bk_hl_note_ph: 'Add a note to this highlight…', bk_hl_saved: 'Highlight saved', bk_hl_deleted: 'Highlight deleted',
+      bk_copy: 'Copy', bk_copied: 'Copied', bk_to_diary: 'Send to Diary', bk_sent_diary: 'Sent quote to Diary!',
+      bk_filter_all: 'All', bk_filter_hl: 'Highlights', bk_filter_note: 'Notes',
+      bk_fullscreen: 'Fullscreen', bk_focus: 'Focus mode (H)', bk_shortcuts: 'Shortcuts: ←/→ turn page · B bookmark · N note · Ctrl+F find · H focus · F fullscreen · Esc close',
+      bk_page_lbl: 'Page', bk_unknown_author: 'Unknown author', bk_exported: 'Exported Markdown'
+    }
+  };
+  const T = (key, ...args) => {
+    const val = A.t ? A.t(key, ...args) : key;
+    if (val !== key) return val;
+    const l = (A.lang && A.lang() === 'en') ? 'en' : 'vi';
+    const f = (FB[l] && FB[l][key] !== undefined) ? FB[l][key] : (FB.vi[key] !== undefined ? FB.vi[key] : key);
+    if (typeof f !== 'string') return f;
+    return f.replace(/\{(\d+)\}/g, (_, i) => args[i] !== undefined ? args[i] : '');
+  };
+
+  // ---- State accessor ----
+  function bk() {
+    if (!S().books) S().books = { items: [], prefs: {} };
+    if (!Array.isArray(S().books.items)) S().books.items = [];
+    if (!S().books.prefs) S().books.prefs = {};
+    S().books.prefs = Object.assign({
+      theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc'
+    }, S().books.prefs);
+    return S().books;
+  }
+  const prefs = () => bk().prefs;
+  let scrollSaveTimer = null;
+  const scheduleScrollSave = () => {
+    clearTimeout(scrollSaveTimer);
+    scrollSaveTimer = setTimeout(() => { if (R.open && R.book) A.save(); }, 600);
+  };
+  const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const fmtBytes = b => !b ? '' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+
+  // ---- IndexedDB (separate DB for PDFs & covers) ----
+  let idbPromise = null;
+  const coverUrlCache = new Map();
+  const localFileExists = new Map();
+
+  function openIDB() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise(resolve => {
+      try {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_FILES)) db.createObjectStore(IDB_FILES);
+          if (!db.objectStoreNames.contains(IDB_COVERS)) db.createObjectStore(IDB_COVERS);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return idbPromise;
+  }
+  async function idbGet(store, key) {
+    const db = await openIDB(); if (!db) return null;
+    return new Promise(res => {
+      try {
+        const r = db.transaction(store).objectStore(store).get(key);
+        r.onsuccess = () => res(r.result || null);
+        r.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  async function idbPut(store, key, val) {
+    const db = await openIDB(); if (!db) return false;
+    return new Promise(res => {
+      try {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).put(val, key);
+        tx.oncomplete = () => res(true);
+        tx.onerror = () => res(false);
+      } catch (e) { res(false); }
+    });
+  }
+  async function idbDel(store, key) {
+    const db = await openIDB(); if (!db) return;
+    try { db.transaction(store, 'readwrite').objectStore(store).delete(key); } catch (e) {}
+  }
+
+  // ---- Lazy load PDF.js ----
+  let pdfjsPromise = null;
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfjsPromise) return pdfjsPromise;
+    pdfjsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = PDFJS_CDN + '/pdf.min.js';
+      s.async = true;
+      s.onload = () => {
+        if (!window.pdfjsLib) { pdfjsPromise = null; return reject(new Error('pdfjsLib missing')); }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_CDN + '/pdf.worker.min.js';
+        resolve(window.pdfjsLib);
+      };
+      s.onerror = () => { pdfjsPromise = null; reject(new Error('Failed to load pdf.js')); };
+      document.head.appendChild(s);
+    });
+    return pdfjsPromise;
+  }
+
+  // ---- Library UI state ----
+  let libFilter = { q: '', status: 'all', sort: 'recent' };
+  let editingBookId = '';
+
+  // ---- Active Reader runtime state ----
+  const R = {
+    open: false, book: null, pdf: null, overlay: null,
+    outline: [], pageTextCache: new Map(),
+    searchOpen: false, searchQuery: '', searchResults: [], searchIdx: -1,
+    notesFilter: 'all', focus: false, scrollObserver: null,
+    selPopover: null, activeHlPopover: null, resizeTimer: null,
+    renderToken: 0, pageWrapMap: new Map()
+  };
+
+  function getBook(id) { return bk().items.find(b => b.id === id) || null; }
+
+  // ---- Cover generation ----
+  async function generateCover(pdf, bookId) {
+    try {
+      const page = await pdf.getPage(1);
+      const vp0 = page.getViewport({ scale: 1 });
+      const targetW = 300;
+      const vp = page.getViewport({ scale: targetW / vp0.width });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width);
+      c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
+      if (blob) {
+        await idbPut(IDB_COVERS, bookId, blob);
+        const old = coverUrlCache.get(bookId);
+        if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
+        coverUrlCache.set(bookId, URL.createObjectURL(blob));
+      }
+    } catch (e) {}
+  }
+
+  async function addPdfFile(file, relinkBookId) {
+    if (!file || (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf')) {
+      return A.toast(T('bk_invalid_pdf'));
+    }
+    A.toast(T('bk_loading_pdfjs'));
+    let buf;
+    try { buf = await file.arrayBuffer(); } catch (e) { return A.toast(T('bk_pdf_err')); }
+
+    let numPages = 0, pdf = null;
+    try {
+      const lib = await loadPdfJs();
+      pdf = await lib.getDocument({ data: buf.slice(0) }).promise;
+      numPages = pdf.numPages;
+    } catch (e) {
+      return A.toast(T('bk_pdf_err'));
+    }
+
+    if (relinkBookId) {
+      const b = getBook(relinkBookId);
+      if (!b) return;
+      await idbPut(IDB_FILES, b.id, buf);
+      localFileExists.set(b.id, true);
+      if (!b.numPages) b.numPages = numPages;
+      b.fileName = file.name;
+      b.fileSize = file.size;
+      await generateCover(pdf, b.id);
+      A.save();
+      A.toast(T('bk_relinked'));
+      A.render();
+      return;
+    }
+
+    const cleanTitle = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+    const id = uid('bk');
+    const ok = await idbPut(IDB_FILES, id, buf);
+    if (!ok) return A.toast(T('bk_pdf_err'));
+    localFileExists.set(id, true);
+    await generateCover(pdf, id);
+
+    bk().items.unshift({
+      id, title: cleanTitle, author: '', status: 'reading',
+      fileName: file.name, fileSize: file.size,
+      numPages, currentPage: 1,
+      addedAt: Date.now(), lastReadAt: Date.now(),
+      bookmarks: [], notes: [], highlights: []
+    });
+    A.save();
+    A.toast(T('bk_added', cleanTitle));
+    A.render();
+  }
+
+  // ---- Export Notes & Highlights to Markdown ----
+  function exportBookMarkdown(book) {
+    const lines = [
+      `# ${book.title}`,
+      book.author ? `> **Author:** ${book.author}` : '',
+      `> **Progress:** ${book.currentPage || 1} / ${book.numPages || '?'}`,
+      ''
+    ].filter(x => x !== undefined);
+
+    if (book.bookmarks && book.bookmarks.length) {
+      lines.push('## Bookmarks');
+      book.bookmarks.slice().sort((a, b) => a.page - b.page).forEach(bm => {
+        lines.push(`- **p.${bm.page}**${bm.label ? ' — ' + bm.label : ''}`);
+      });
+      lines.push('');
+    }
+    const items = [];
+    (book.highlights || []).forEach(h => items.push({ type: 'hl', page: h.page, text: h.text, note: h.note, color: h.color, ts: h.ts }));
+    (book.notes || []).forEach(n => items.push({ type: 'note', page: n.page, text: n.text, ts: n.ts }));
+    items.sort((a, b) => a.page - b.page || (a.ts || 0) - (b.ts || 0));
+
+    if (items.length) {
+      lines.push('## Highlights & Notes');
+      items.forEach(it => {
+        if (it.type === 'hl') {
+          lines.push(`### p.${it.page} (${it.color || 'yellow'})`);
+          lines.push(`> ${it.text.replace(/\n/g, '\n> ')}`);
+          if (it.note) lines.push('', `**Note:** ${it.note}`);
+          lines.push('');
+        } else {
+          lines.push(`### p.${it.page} (Note)`);
+          lines.push(it.text, '');
+        }
+      });
+    }
+    const md = lines.join('\n').trim() + '\n';
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (book.title || 'book').replace(/[^\w\s\u00C0-\u024F\u1E00-\u1EFF-]/g, '').trim().replace(/\s+/g, '-') + '-notes.md';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    A.toast(T('bk_exported'));
+  }
+
+  // ---- Send quote/note to Diary ----
+  function sendToDiary(book, page, quote, note) {
+    if (!Array.isArray(S().diary)) S().diary = [];
+    const today = A.util.today ? A.util.today() : new Date().toISOString().slice(0, 10);
+    const body = [
+      `> "${quote}"`,
+      note ? `\n${note}` : '',
+      `\n— *${book.title}* (${T('bk_page_lbl')} ${page})`
+    ].filter(Boolean).join('\n');
+    S().diary.unshift({
+      id: uid('d'), date: today, ts: Date.now(), mood: 3,
+      title: `📖 ${book.title} (p.${page})`, body,
+      tags: ['sach', 'trichdan'], fav: false, music: ''
+    });
+    A.save();
+    A.toast(T('bk_sent_diary'));
+  }
+
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => A.toast(T('bk_copied'))).catch(() => fallbackCopy(txt));
+    } else fallbackCopy(txt);
+  }
+  function fallbackCopy(txt) {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); A.toast(T('bk_copied')); } catch (e) {}
+    ta.remove();
+  }
+
+  // =========================================================================
+  // READER (Full-viewport desktop book-page experience)
+  // =========================================================================
+  async function openReader(bookId) {
+    const book = getBook(bookId);
+    if (!book) return;
+    if (!Array.isArray(book.bookmarks)) book.bookmarks = [];
+    if (!Array.isArray(book.notes)) book.notes = [];
+    if (!Array.isArray(book.highlights)) book.highlights = [];
+
+    const buf = await idbGet(IDB_FILES, book.id);
+    if (!buf) {
+      localFileExists.set(book.id, false);
+      A.toast(T('bk_missing_local'));
+      A.render();
+      return;
+    }
+
+    A.toast(T('bk_loading_pdfjs'));
+    let pdf;
+    try {
+      const lib = await loadPdfJs();
+      pdf = await lib.getDocument({ data: buf.slice(0) }).promise;
+    } catch (e) {
+      return A.toast(T('bk_pdf_err'));
+    }
+
+    R.open = true;
+    R.book = book;
+    R.pdf = pdf;
+    R.outline = [];
+    R.pageTextCache.clear();
+    R.searchOpen = false;
+    R.searchQuery = '';
+    R.searchResults = [];
+    R.searchIdx = -1;
+    R.focus = false;
+    R.pageWrapMap.clear();
+    book.numPages = pdf.numPages;
+    if (!book.currentPage || book.currentPage < 1 || book.currentPage > pdf.numPages) book.currentPage = 1;
+    book.lastReadAt = Date.now();
+    if (book.status === 'want') book.status = 'reading';
+    A.save();
+
+    if (!coverUrlCache.has(book.id)) generateCover(pdf, book.id);
+
+    // Load PDF outline (TOC)
+    resolveOutline(pdf).then(list => {
+      R.outline = list;
+      if (R.open && R.book && R.book.id === book.id && prefs().sidebarTab === 'toc') renderSidebar();
+    }).catch(() => {});
+
+    mountReaderShell();
+    document.addEventListener('keydown', onReaderKey);
+    document.addEventListener('mouseup', onSelectionEnd);
+    document.addEventListener('mousedown', onDocMouseDown);
+    window.addEventListener('resize', onReaderResize);
+    renderPages();
+    renderSidebar();
+  }
+
+  async function resolveOutline(pdf) {
+    const raw = await pdf.getOutline();
+    if (!raw || !raw.length) return [];
+    const out = [];
+    async function walk(items, depth) {
+      for (const it of items) {
+        let pageNum = null;
+        try {
+          let dest = it.dest;
+          if (typeof dest === 'string') dest = await pdf.getDestination(dest);
+          if (Array.isArray(dest) && dest[0]) {
+            const idx = await pdf.getPageIndex(dest[0]);
+            pageNum = idx + 1;
+          }
+        } catch (e) {}
+        out.push({ title: it.title || '(Untitled)', page: pageNum, depth });
+        if (it.items && it.items.length) await walk(it.items, depth + 1);
+      }
+    }
+    await walk(raw, 0);
+    return out;
+  }
+
+  function closeReader() {
+    if (!R.open) return;
+    R.open = false;
+    R.renderToken++;
+    if (R.scrollObserver) { R.scrollObserver.disconnect(); R.scrollObserver = null; }
+    document.removeEventListener('keydown', onReaderKey);
+    document.removeEventListener('mouseup', onSelectionEnd);
+    document.removeEventListener('mousedown', onDocMouseDown);
+    window.removeEventListener('resize', onReaderResize);
+    closePopovers();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (R.overlay) { R.overlay.remove(); R.overlay = null; }
+    document.body.classList.remove('bkr-lock');
+    if (R.pdf) { try { R.pdf.destroy(); } catch (e) {} R.pdf = null; }
+    R.book = null;
+    R.pageWrapMap.clear();
+    A.render();
+  }
+
+  function mountReaderShell() {
+    if (R.overlay) R.overlay.remove();
+    const p = prefs(), b = R.book;
+    const ov = document.createElement('div');
+    ov.className = `bkr-overlay theme-${p.theme}` + (p.sidebarOpen ? ' sb-open' : '') + (R.focus ? ' focus' : '');
+    ov.innerHTML = `
+      <header class="bkr-top">
+        <div class="bkr-top-l">
+          <button class="bkr-btn" data-act="close" title="Esc">← ${E(T('bk_back'))}</button>
+          <div class="bkr-title-wrap">
+            <div class="bkr-book-title">${E(b.title)}</div>
+            <div class="bkr-book-sub">${E(b.author || T('bk_unknown_author'))}</div>
+          </div>
+        </div>
+        <div class="bkr-top-c">
+          <div class="bkr-seg" role="group">
+            <button class="bkr-seg-btn ${p.viewMode === 'spread' ? 'on' : ''}" data-mode="spread">${E(T('bk_mode_spread'))}</button>
+            <button class="bkr-seg-btn ${p.viewMode === 'single' ? 'on' : ''}" data-mode="single">${E(T('bk_mode_single'))}</button>
+            <button class="bkr-seg-btn ${p.viewMode === 'scroll' ? 'on' : ''}" data-mode="scroll">${E(T('bk_mode_scroll'))}</button>
+          </div>
+          <div class="bkr-zoom">
+            <button class="bkr-btn icon" data-act="z-out" title="-">−</button>
+            <button class="bkr-btn bkr-fit-lbl" data-act="fit-toggle" id="bkr-zoom-lbl">100%</button>
+            <button class="bkr-btn icon" data-act="z-in" title="+">+</button>
+          </div>
+          <div class="bkr-themes">
+            <button class="bkr-th paper ${p.theme === 'paper' ? 'on' : ''}" data-theme="paper" title="${E(T('bk_theme_paper'))}"></button>
+            <button class="bkr-th sepia ${p.theme === 'sepia' ? 'on' : ''}" data-theme="sepia" title="${E(T('bk_theme_sepia'))}"></button>
+            <button class="bkr-th dusk ${p.theme === 'dusk' ? 'on' : ''}" data-theme="dusk" title="${E(T('bk_theme_dusk'))}"></button>
+            <button class="bkr-th night ${p.theme === 'night' ? 'on' : ''}" data-theme="night" title="${E(T('bk_theme_night'))}"></button>
+          </div>
+        </div>
+        <div class="bkr-top-r">
+          <button class="bkr-btn icon" data-act="bm-toggle" id="bkr-bm-btn" title="${E(T('bk_bm_add'))} (B)">🔖</button>
+          <button class="bkr-btn" data-act="note-add" title="${E(T('bk_note_add'))} (N)">${E(T('bk_note_add'))}</button>
+          <button class="bkr-btn icon" data-act="find-toggle" title="${E(T('bk_find'))} (Ctrl+F)">${A.svg('search', 16)}</button>
+          <button class="bkr-btn icon" data-act="export" title="${E(T('bk_export_md'))}">${A.svg('download', 16)}</button>
+          <button class="bkr-btn icon" data-act="fs" title="${E(T('bk_fullscreen'))} (F)">⛶</button>
+          <button class="bkr-btn icon ${p.sidebarOpen ? 'on' : ''}" data-act="sb-toggle" id="bkr-sb-btn" title="Sidebar">☰</button>
+        </div>
+      </header>
+      <div class="bkr-search-bar" id="bkr-search-bar" hidden>
+        <input id="bkr-search-inp" placeholder="${E(T('bk_find_ph'))}">
+        <span id="bkr-search-cnt" class="bkr-search-cnt"></span>
+        <button class="bkr-btn icon" data-act="find-prev">↑</button>
+        <button class="bkr-btn icon" data-act="find-next">↓</button>
+        <button class="bkr-btn icon" data-act="find-close">${A.svg('x', 15)}</button>
+      </div>
+      <div class="bkr-body">
+        <div class="bkr-stage-wrap" id="bkr-stage-wrap">
+          <button class="bkr-nav-edge prev" data-act="prev" aria-label="Previous page">‹</button>
+          <div class="bkr-stage" id="bkr-stage"></div>
+          <button class="bkr-nav-edge next" data-act="next" aria-label="Next page">›</button>
+        </div>
+        <aside class="bkr-sidebar" id="bkr-sidebar">
+          <div class="bkr-sb-tabs">
+            <button class="bkr-sb-tab ${p.sidebarTab === 'toc' ? 'on' : ''}" data-sbtab="toc">${E(T('bk_panel_toc'))}</button>
+            <button class="bkr-sb-tab ${p.sidebarTab === 'bookmarks' ? 'on' : ''}" data-sbtab="bookmarks">${E(T('bk_panel_bm'))}</button>
+            <button class="bkr-sb-tab ${p.sidebarTab === 'notes' ? 'on' : ''}" data-sbtab="notes">${E(T('bk_panel_notes'))}</button>
+          </div>
+          <div class="bkr-sb-body" id="bkr-sb-body"></div>
+        </aside>
+      </div>
+      <footer class="bkr-bot">
+        <div class="bkr-page-jump">
+          <span>${E(T('bk_page_lbl'))}</span>
+          <input type="number" id="bkr-page-inp" min="1" max="${b.numPages}" value="${b.currentPage}">
+          <span>/ ${b.numPages}</span>
+        </div>
+        <input type="range" id="bkr-scrub" class="bkr-scrub" min="1" max="${b.numPages}" value="${b.currentPage}">
+        <div class="bkr-pct" id="bkr-pct">${Math.round(b.currentPage / b.numPages * 100)}%</div>
+        <button class="bkr-btn icon" data-act="focus-toggle" title="${E(T('bk_focus'))}">◉</button>
+      </footer>
+    `;
+    document.body.appendChild(ov);
+    document.body.classList.add('bkr-lock');
+    R.overlay = ov;
+
+    ov.addEventListener('click', e => {
+      const modeBtn = e.target.closest('[data-mode]');
+      if (modeBtn) {
+        prefs().viewMode = modeBtn.dataset.mode;
+        A.save();
+        ov.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === modeBtn));
+        renderPages();
+        return;
+      }
+      const thBtn = e.target.closest('[data-theme]');
+      if (thBtn) {
+        const th = thBtn.dataset.theme;
+        prefs().theme = th;
+        A.save();
+        ov.classList.remove('theme-paper', 'theme-sepia', 'theme-dusk', 'theme-night');
+        ov.classList.add('theme-' + th);
+        ov.querySelectorAll('[data-theme]').forEach(x => x.classList.toggle('on', x === thBtn));
+        return;
+      }
+      const sbTab = e.target.closest('[data-sbtab]');
+      if (sbTab) {
+        prefs().sidebarTab = sbTab.dataset.sbtab;
+        A.save();
+        ov.querySelectorAll('[data-sbtab]').forEach(x => x.classList.toggle('on', x === sbTab));
+        renderSidebar();
+        return;
+      }
+      const actBtn = e.target.closest('[data-act]');
+      if (!actBtn) return;
+      handleReaderAction(actBtn.dataset.act);
+    });
+
+    const pageInp = ov.querySelector('#bkr-page-inp');
+    pageInp.onchange = () => goToPage(parseInt(pageInp.value, 10) || 1);
+    const scrub = ov.querySelector('#bkr-scrub');
+    scrub.oninput = () => {
+      const pg = parseInt(scrub.value, 10) || 1;
+      pageInp.value = pg;
+      ov.querySelector('#bkr-pct').textContent = Math.round(pg / b.numPages * 100) + '%';
+    };
+    scrub.onchange = () => goToPage(parseInt(scrub.value, 10) || 1);
+
+    const sinp = ov.querySelector('#bkr-search-inp');
+    sinp.onkeydown = e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (sinp.value.trim() === R.searchQuery && R.searchResults.length) jumpSearch(e.shiftKey ? -1 : 1);
+        else runSearch(sinp.value.trim());
+      } else if (e.key === 'Escape') {
+        toggleSearch(false);
+      }
+    };
+
+    updateBookmarkBtn();
+  }
+
+  function handleReaderAction(act) {
+    if (act === 'close') closeReader();
+    else if (act === 'prev') stepPage(-1);
+    else if (act === 'next') stepPage(1);
+    else if (act === 'z-in') adjustZoom(0.15);
+    else if (act === 'z-out') adjustZoom(-0.15);
+    else if (act === 'fit-toggle') {
+      const p = prefs();
+      p.fit = p.fit === 'page' ? 'width' : 'page';
+      p.scale = 1;
+      A.save();
+      renderPages();
+    } else if (act === 'bm-toggle') toggleBookmark();
+    else if (act === 'note-add') addPageNote();
+    else if (act === 'export') exportBookMarkdown(R.book);
+    else if (act === 'find-toggle') toggleSearch(!R.searchOpen);
+    else if (act === 'find-close') toggleSearch(false);
+    else if (act === 'find-prev') jumpSearch(-1);
+    else if (act === 'find-next') jumpSearch(1);
+    else if (act === 'sb-toggle') {
+      prefs().sidebarOpen = !prefs().sidebarOpen;
+      A.save();
+      R.overlay.classList.toggle('sb-open', prefs().sidebarOpen);
+      R.overlay.querySelector('#bkr-sb-btn').classList.toggle('on', prefs().sidebarOpen);
+      setTimeout(() => renderPages(), 180);
+    } else if (act === 'focus-toggle') {
+      R.focus = !R.focus;
+      R.overlay.classList.toggle('focus', R.focus);
+    } else if (act === 'fs') {
+      if (!document.fullscreenElement) R.overlay.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  function onReaderResize() {
+    clearTimeout(R.resizeTimer);
+    R.resizeTimer = setTimeout(() => { if (R.open) renderPages(); }, 180);
+  }
+
+  function onReaderKey(e) {
+    if (!R.open) return;
+    const tag = (e.target && e.target.tagName) || '';
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      toggleSearch(true);
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (R.selPopover || R.activeHlPopover) return closePopovers();
+      if (R.searchOpen) return toggleSearch(false);
+      if (R.focus) { R.focus = false; R.overlay.classList.remove('focus'); return; }
+      return closeReader();
+    }
+    if (typing) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); stepPage(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); stepPage(-1); }
+    else if (e.key.toLowerCase() === 'b') { e.preventDefault(); toggleBookmark(); }
+    else if (e.key.toLowerCase() === 'n') { e.preventDefault(); addPageNote(); }
+    else if (e.key.toLowerCase() === 'h') { e.preventDefault(); R.focus = !R.focus; R.overlay.classList.toggle('focus', R.focus); }
+    else if (e.key.toLowerCase() === 'f') { e.preventDefault(); handleReaderAction('fs'); }
+    else if (e.key === '+' || e.key === '=') { e.preventDefault(); adjustZoom(0.15); }
+    else if (e.key === '-') { e.preventDefault(); adjustZoom(-0.15); }
+    else if (e.key === '0') { e.preventDefault(); prefs().scale = 1; prefs().fit = 'page'; A.save(); renderPages(); }
+  }
+
+  function stepPage(dir) {
+    const b = R.book, p = prefs();
+    if (!b || !R.pdf) return;
+    if (p.viewMode === 'spread') {
+      const pair = getSpreadPages(b.currentPage, b.numPages);
+      const target = dir > 0 ? pair[pair.length - 1] + 1 : pair[0] - 1;
+      goToPage(target);
+    } else {
+      goToPage(b.currentPage + dir);
+    }
+  }
+
+  function getSpreadPages(pg, total) {
+    if (pg <= 1) return [1];
+    const left = pg % 2 === 0 ? pg : pg - 1;
+    const right = left + 1;
+    return right <= total ? [left, right] : [left];
+  }
+
+  function goToPage(pg) {
+    const b = R.book;
+    if (!b || !R.pdf) return;
+    pg = Math.max(1, Math.min(b.numPages, pg));
+    b.currentPage = pg;
+    b.lastReadAt = Date.now();
+    if (pg === b.numPages && b.status !== 'done') b.status = 'done';
+    A.save();
+    syncProgressUI();
+    closePopovers();
+    if (prefs().viewMode === 'scroll') {
+      const el = R.pageWrapMap.get(pg);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      renderPages();
+    }
+  }
+
+  function syncProgressUI() {
+    if (!R.overlay || !R.book) return;
+    const b = R.book;
+    const pi = R.overlay.querySelector('#bkr-page-inp');
+    const sc = R.overlay.querySelector('#bkr-scrub');
+    const pc = R.overlay.querySelector('#bkr-pct');
+    if (pi) pi.value = b.currentPage;
+    if (sc) sc.value = b.currentPage;
+    if (pc) pc.textContent = Math.round(b.currentPage / b.numPages * 100) + '%';
+    updateBookmarkBtn();
+  }
+
+  function updateBookmarkBtn() {
+    if (!R.overlay || !R.book) return;
+    const btn = R.overlay.querySelector('#bkr-bm-btn');
+    if (!btn) return;
+    const has = (R.book.bookmarks || []).some(bm => bm.page === R.book.currentPage);
+    btn.classList.toggle('bm-on', has);
+    btn.title = (has ? T('bk_bm_on') : T('bk_bm_add')) + ' (B)';
+  }
+
+  function adjustZoom(delta) {
+    const p = prefs();
+    p.fit = 'custom';
+    p.scale = Math.max(0.5, Math.min(2.6, Math.round((p.scale + delta) * 100) / 100));
+    A.save();
+    renderPages();
+  }
+
+  async function computeScale(page, countInRow) {
+    const wrap = R.overlay.querySelector('#bkr-stage-wrap');
+    const availW = Math.max(320, wrap.clientWidth - (countInRow === 2 ? 120 : 96));
+    const availH = Math.max(320, wrap.clientHeight - 40);
+    const vp0 = page.getViewport({ scale: 1 });
+    const p = prefs();
+    let baseScale;
+    if (p.fit === 'width') {
+      baseScale = (availW / countInRow) / vp0.width;
+    } else if (p.fit === 'page' && p.viewMode !== 'scroll') {
+      baseScale = Math.min((availW / countInRow) / vp0.width, availH / vp0.height);
+    } else {
+      baseScale = Math.min((availW / countInRow) / vp0.width, 1.6);
+    }
+    const finalScale = Math.max(0.4, Math.min(3.0, baseScale * (p.fit === 'custom' ? p.scale : 1)));
+    const lbl = R.overlay.querySelector('#bkr-zoom-lbl');
+    if (lbl) lbl.textContent = p.fit === 'page' ? T('bk_fit_page') : p.fit === 'width' ? T('bk_fit_width') : Math.round(p.scale * 100) + '%';
+    return finalScale;
+  }
+
+  async function renderPages() {
+    if (!R.open || !R.pdf || !R.overlay) return;
+    const token = ++R.renderToken;
+    const stage = R.overlay.querySelector('#bkr-stage');
+    const stageWrap = R.overlay.querySelector('#bkr-stage-wrap');
+    const p = prefs(), b = R.book;
+    if (R.scrollObserver) { R.scrollObserver.disconnect(); R.scrollObserver = null; }
+    R.pageWrapMap.clear();
+    stage.innerHTML = '';
+    stage.className = `bkr-stage mode-${p.viewMode}`;
+    stageWrap.classList.toggle('is-scroll', p.viewMode === 'scroll');
+
+    if (p.viewMode === 'scroll') {
+      const p1 = await R.pdf.getPage(1);
+      if (token !== R.renderToken) return;
+      const scale = await computeScale(p1, 1);
+      const vp1 = p1.getViewport({ scale });
+      for (let i = 1; i <= b.numPages; i++) {
+        const holder = document.createElement('div');
+        holder.className = 'bkr-page';
+        holder.dataset.page = String(i);
+        holder.style.width = Math.round(vp1.width) + 'px';
+        holder.style.height = Math.round(vp1.height) + 'px';
+        stage.appendChild(holder);
+        R.pageWrapMap.set(i, holder);
+      }
+      R.scrollObserver = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          const pg = parseInt(en.target.dataset.page, 10);
+          if (en.isIntersecting) {
+            if (!en.target.dataset.rendered) {
+              en.target.dataset.rendered = '1';
+              renderSinglePage(pg, en.target, scale, token);
+            }
+            if (en.intersectionRatio > 0.45 && b.currentPage !== pg) {
+              b.currentPage = pg;
+              b.lastReadAt = Date.now();
+              syncProgressUI();
+              scheduleScrollSave();
+            }
+          }
+        });
+      }, { root: stageWrap, threshold: [0.05, 0.5] });
+      R.pageWrapMap.forEach(el => R.scrollObserver.observe(el));
+      const cur = R.pageWrapMap.get(b.currentPage);
+      if (cur) cur.scrollIntoView({ block: 'start' });
+      return;
+    }
+
+    const pages = p.viewMode === 'spread' ? getSpreadPages(b.currentPage, b.numPages) : [b.currentPage];
+    const firstPage = await R.pdf.getPage(pages[0]);
+    if (token !== R.renderToken) return;
+    const scale = await computeScale(firstPage, pages.length);
+
+    const bookEl = document.createElement('div');
+    bookEl.className = 'bkr-book' + (pages.length === 2 ? ' is-spread' : '');
+    stage.appendChild(bookEl);
+
+    for (let i = 0; i < pages.length; i++) {
+      const pgNum = pages[i];
+      const holder = document.createElement('div');
+      holder.className = 'bkr-page' + (pages.length === 2 ? (i === 0 ? ' left-pg' : ' right-pg') : '');
+      holder.dataset.page = String(pgNum);
+      bookEl.appendChild(holder);
+      R.pageWrapMap.set(pgNum, holder);
+      renderSinglePage(pgNum, holder, scale, token);
+    }
+    syncProgressUI();
+  }
+
+  async function renderSinglePage(pageNum, holder, scale, token) {
+    try {
+      const page = await R.pdf.getPage(pageNum);
+      if (token !== R.renderToken) return;
+      const vp = page.getViewport({ scale });
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      holder.style.width = Math.round(vp.width) + 'px';
+      holder.style.height = Math.round(vp.height) + 'px';
+      holder.style.setProperty('--scale-factor', String(vp.scale));
+      holder.innerHTML = '';
+
+      const canvas = document.createElement('canvas');
+      canvas.className = 'bkr-canvas';
+      canvas.width = Math.round(vp.width * dpr);
+      canvas.height = Math.round(vp.height * dpr);
+      canvas.style.width = Math.round(vp.width) + 'px';
+      canvas.style.height = Math.round(vp.height) + 'px';
+      holder.appendChild(canvas);
+
+      const hlLayer = document.createElement('div');
+      hlLayer.className = 'bkr-hl-layer';
+      holder.appendChild(hlLayer);
+
+      const textLayer = document.createElement('div');
+      textLayer.className = 'bkr-text-layer';
+      holder.appendChild(textLayer);
+
+      const badge = document.createElement('div');
+      badge.className = 'bkr-pg-num';
+      badge.textContent = String(pageNum);
+      holder.appendChild(badge);
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      if (token !== R.renderToken) return;
+
+      renderPageHighlights(pageNum, hlLayer);
+
+      // Text layer for selectable text & highlighting
+      const textContent = await page.getTextContent();
+      if (token !== R.renderToken) return;
+      if (window.pdfjsLib && typeof window.pdfjsLib.renderTextLayer === 'function') {
+        const task = window.pdfjsLib.renderTextLayer({
+          textContentSource: textContent,
+          container: textLayer,
+          viewport: vp,
+          textDivs: []
+        });
+        if (task && task.promise) await task.promise.catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  function renderPageHighlights(pageNum, layer) {
+    if (!layer || !R.book) return;
+    layer.innerHTML = '';
+    const hls = (R.book.highlights || []).filter(h => h.page === pageNum);
+    hls.forEach(h => {
+      const col = (HL_MAP[h.color] || HL_COLORS[0]).bg;
+      (h.rects || []).forEach(r => {
+        const el = document.createElement('div');
+        el.className = 'bkr-hl-box';
+        el.dataset.hlid = h.id;
+        el.style.left = (r.x * 100) + '%';
+        el.style.top = (r.y * 100) + '%';
+        el.style.width = (r.w * 100) + '%';
+        el.style.height = (r.h * 100) + '%';
+        el.style.background = col;
+        el.title = h.note || h.text.slice(0, 80);
+        el.onclick = e => { e.stopPropagation(); openHighlightPopover(h, el); };
+        layer.appendChild(el);
+      });
+    });
+  }
+
+  // ---- Selection & Highlight Popovers ----
+  function closePopovers() {
+    if (R.selPopover) { R.selPopover.remove(); R.selPopover = null; }
+    if (R.activeHlPopover) { R.activeHlPopover.remove(); R.activeHlPopover = null; }
+  }
+
+  function onDocMouseDown(e) {
+    if (R.selPopover && !R.selPopover.contains(e.target)) { R.selPopover.remove(); R.selPopover = null; }
+    if (R.activeHlPopover && !R.activeHlPopover.contains(e.target) && !e.target.closest('.bkr-hl-box')) {
+      R.activeHlPopover.remove(); R.activeHlPopover = null;
+    }
+  }
+
+  function onSelectionEnd() {
+    if (!R.open) return;
+    setTimeout(() => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) return;
+      const text = sel.toString().trim();
+      if (!text) return;
+      const range = sel.getRangeAt(0);
+      const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const pageEl = startEl && startEl.closest && startEl.closest('.bkr-page');
+      if (!pageEl || !R.overlay || !R.overlay.contains(pageEl)) return;
+
+      const pageNum = parseInt(pageEl.dataset.page, 10);
+      const pRect = pageEl.getBoundingClientRect();
+      const rawRects = Array.from(range.getClientRects())
+        .filter(r => r.width > 1.5 && r.height > 2)
+        .map(r => ({
+          x: Math.max(0, (r.left - pRect.left) / pRect.width),
+          y: Math.max(0, (r.top - pRect.top) / pRect.height),
+          w: Math.min(1, r.width / pRect.width),
+          h: Math.min(1, r.height / pRect.height)
+        }));
+      if (!rawRects.length) return;
+
+      const first = range.getBoundingClientRect();
+      showSelectionPopover(pageNum, text, rawRects, first);
+    }, 20);
+  }
+
+  function showSelectionPopover(pageNum, text, rects, anchorRect) {
+    closePopovers();
+    const pop = document.createElement('div');
+    pop.className = 'bkr-pop';
+    pop.innerHTML = `
+      <div class="bkr-pop-colors">
+        ${HL_COLORS.map(c => `<button class="bkr-cdot" data-col="${c.id}" style="background:${c.hex}" title="Highlight ${c.id}"></button>`).join('')}
+      </div>
+      <button class="bkr-pop-btn" data-pact="hl-note">+ Note</button>
+      <button class="bkr-pop-btn" data-pact="diary" title="${E(T('bk_to_diary'))}">📓</button>
+      <button class="bkr-pop-btn" data-pact="copy" title="${E(T('bk_copy'))}">📋</button>
+    `;
+    R.overlay.appendChild(pop);
+    const pw = pop.offsetWidth || 240;
+    const left = Math.max(12, Math.min(innerWidth - pw - 12, anchorRect.left + anchorRect.width / 2 - pw / 2));
+    const top = Math.max(58, anchorRect.top - 48);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    R.selPopover = pop;
+
+    pop.onclick = e => {
+      e.stopPropagation();
+      const cb = e.target.closest('[data-col]');
+      if (cb) {
+        saveHighlight(pageNum, text, rects, cb.dataset.col, '');
+        window.getSelection().removeAllRanges();
+        closePopovers();
+        return;
+      }
+      const ab = e.target.closest('[data-pact]');
+      if (!ab) return;
+      const act = ab.dataset.pact;
+      if (act === 'copy') { copyText(text); closePopovers(); }
+      else if (act === 'diary') { sendToDiary(R.book, pageNum, text, ''); closePopovers(); }
+      else if (act === 'hl-note') {
+        const note = prompt(T('bk_hl_note_ph'), '');
+        if (note !== null) {
+          saveHighlight(pageNum, text, rects, 'yellow', note.trim());
+          window.getSelection().removeAllRanges();
+        }
+        closePopovers();
+      }
+    };
+  }
+
+  function saveHighlight(pageNum, text, rects, color, note) {
+    const b = R.book;
+    if (!b) return;
+    b.highlights.push({ id: uid('hl'), page: pageNum, text, note: note || '', color: color || 'yellow', rects, ts: Date.now() });
+    A.save();
+    const holder = R.pageWrapMap.get(pageNum);
+    if (holder) renderPageHighlights(pageNum, holder.querySelector('.bkr-hl-layer'));
+    if (prefs().sidebarTab === 'notes') renderSidebar();
+    A.toast(T('bk_hl_saved'));
+  }
+
+  function openHighlightPopover(hl, anchorEl) {
+    closePopovers();
+    const rect = anchorEl.getBoundingClientRect();
+    const pop = document.createElement('div');
+    pop.className = 'bkr-hl-pop';
+    pop.innerHTML = `
+      <div class="bkr-hl-quote">"${E(hl.text.slice(0, 180))}${hl.text.length > 180 ? '…' : ''}"</div>
+      <textarea class="bkr-hl-ta" rows="2" placeholder="${E(T('bk_hl_note_ph'))}">${E(hl.note || '')}</textarea>
+      <div class="bkr-hl-actions">
+        <div class="bkr-pop-colors">
+          ${HL_COLORS.map(c => `<button class="bkr-cdot ${hl.color === c.id ? 'on' : ''}" data-col="${c.id}" style="background:${c.hex}"></button>`).join('')}
+        </div>
+        <div class="row" style="gap:4px">
+          <button class="bkr-pop-btn" data-hact="diary" title="${E(T('bk_to_diary'))}">📓</button>
+          <button class="bkr-pop-btn" data-hact="copy" title="${E(T('bk_copy'))}">📋</button>
+          <button class="bkr-pop-btn bad" data-hact="del">🗑</button>
+          <button class="bkr-pop-btn primary" data-hact="save">${E(T('save'))}</button>
+        </div>
+      </div>
+    `;
+    R.overlay.appendChild(pop);
+    const pw = 300;
+    pop.style.left = Math.max(12, Math.min(innerWidth - pw - 12, rect.left)) + 'px';
+    pop.style.top = Math.max(58, Math.min(innerHeight - 190, rect.bottom + 8)) + 'px';
+    R.activeHlPopover = pop;
+
+    const ta = pop.querySelector('.bkr-hl-ta');
+    pop.onclick = e => {
+      e.stopPropagation();
+      const cb = e.target.closest('[data-col]');
+      if (cb) {
+        hl.color = cb.dataset.col;
+        pop.querySelectorAll('[data-col]').forEach(x => x.classList.toggle('on', x === cb));
+        A.save();
+        const holder = R.pageWrapMap.get(hl.page);
+        if (holder) renderPageHighlights(hl.page, holder.querySelector('.bkr-hl-layer'));
+        renderSidebar();
+        return;
+      }
+      const ab = e.target.closest('[data-hact]');
+      if (!ab) return;
+      const act = ab.dataset.hact;
+      if (act === 'save') {
+        hl.note = ta.value.trim();
+        A.save();
+        renderSidebar();
+        A.toast(T('bk_hl_saved'));
+        closePopovers();
+      } else if (act === 'del') {
+        R.book.highlights = R.book.highlights.filter(x => x.id !== hl.id);
+        A.save();
+        const holder = R.pageWrapMap.get(hl.page);
+        if (holder) renderPageHighlights(hl.page, holder.querySelector('.bkr-hl-layer'));
+        renderSidebar();
+        A.toast(T('bk_hl_deleted'));
+        closePopovers();
+      } else if (act === 'copy') {
+        copyText(hl.text + (hl.note ? '\n— ' + hl.note : ''));
+      } else if (act === 'diary') {
+        sendToDiary(R.book, hl.page, hl.text, hl.note);
+        closePopovers();
+      }
+    };
+  }
+
+  // ---- Bookmarks & Page Notes ----
+  function toggleBookmark() {
+    const b = R.book;
+    if (!b) return;
+    const idx = b.bookmarks.findIndex(bm => bm.page === b.currentPage);
+    if (idx !== -1) {
+      b.bookmarks.splice(idx, 1);
+      A.save();
+      A.toast(T('bk_bm_removed'));
+    } else {
+      const label = prompt(T('bk_bm_prompt', b.currentPage), '');
+      if (label === null) return;
+      b.bookmarks.push({ id: uid('bm'), page: b.currentPage, label: label.trim(), ts: Date.now() });
+      A.save();
+      A.toast(T('bk_bm_added', b.currentPage));
+    }
+    updateBookmarkBtn();
+    if (prefs().sidebarTab === 'bookmarks') renderSidebar();
+  }
+
+  function addPageNote() {
+    const b = R.book;
+    if (!b) return;
+    const txt = prompt(T('bk_note_prompt', b.currentPage), '');
+    if (!txt || !txt.trim()) return;
+    b.notes.push({ id: uid('nt'), page: b.currentPage, text: txt.trim(), ts: Date.now() });
+    A.save();
+    A.toast(T('bk_note_added'));
+    prefs().sidebarTab = 'notes';
+    if (!prefs().sidebarOpen) {
+      prefs().sidebarOpen = true;
+      R.overlay.classList.add('sb-open');
+    }
+    R.overlay.querySelectorAll('[data-sbtab]').forEach(x => x.classList.toggle('on', x.dataset.sbtab === 'notes'));
+    renderSidebar();
+  }
+
+  // ---- In-book Search ----
+  function toggleSearch(show) {
+    R.searchOpen = show;
+    const bar = R.overlay && R.overlay.querySelector('#bkr-search-bar');
+    if (!bar) return;
+    bar.hidden = !show;
+    if (show) {
+      const inp = bar.querySelector('#bkr-search-inp');
+      inp.focus(); inp.select();
+    }
+  }
+
+  async function runSearch(q) {
+    const cnt = R.overlay && R.overlay.querySelector('#bkr-search-cnt');
+    R.searchQuery = q;
+    R.searchResults = [];
+    R.searchIdx = -1;
+    if (!q || !R.pdf) { if (cnt) cnt.textContent = ''; return; }
+    if (cnt) cnt.textContent = '…';
+    const ql = q.toLowerCase();
+    for (let i = 1; i <= R.pdf.numPages; i++) {
+      if (!R.open) return;
+      let str = R.pageTextCache.get(i);
+      if (str === undefined) {
+        const pg = await R.pdf.getPage(i);
+        const tc = await pg.getTextContent();
+        str = tc.items.map(x => x.str).join(' ');
+        R.pageTextCache.set(i, str);
+      }
+      if (str.toLowerCase().includes(ql)) R.searchResults.push(i);
+    }
+    if (!R.searchResults.length) {
+      if (cnt) cnt.textContent = T('bk_find_none');
+      return;
+    }
+    R.searchIdx = 0;
+    if (cnt) cnt.textContent = `1 / ${R.searchResults.length} (p.${R.searchResults[0]})`;
+    goToPage(R.searchResults[0]);
+  }
+
+  function jumpSearch(dir) {
+    if (!R.searchResults.length) return;
+    R.searchIdx = (R.searchIdx + dir + R.searchResults.length) % R.searchResults.length;
+    const pg = R.searchResults[R.searchIdx];
+    const cnt = R.overlay && R.overlay.querySelector('#bkr-search-cnt');
+    if (cnt) cnt.textContent = `${R.searchIdx + 1} / ${R.searchResults.length} (p.${pg})`;
+    goToPage(pg);
+  }
+
+  // ---- Sidebar renderer ----
+  function renderSidebar() {
+    if (!R.overlay || !R.book) return;
+    const body = R.overlay.querySelector('#bkr-sb-body');
+    const tab = prefs().sidebarTab;
+    const b = R.book;
+
+    if (tab === 'toc') {
+      if (!R.outline.length) {
+        body.innerHTML = `<div class="bkr-sb-empty">${E(T('bk_toc_empty'))}</div>`;
+        return;
+      }
+      body.innerHTML = R.outline.map(it => `
+        <button class="bkr-toc-item" style="padding-left:${10 + Math.min(4, it.depth) * 14}px" data-jump="${it.page || ''}" ${it.page ? '' : 'disabled'}>
+          <span class="t">${E(it.title)}</span>
+          ${it.page ? `<span class="p">${it.page}</span>` : ''}
+        </button>
+      `).join('');
+    } else if (tab === 'bookmarks') {
+      const bms = (b.bookmarks || []).slice().sort((a, b) => a.page - b.page);
+      if (!bms.length) {
+        body.innerHTML = `<div class="bkr-sb-empty">${E(T('bk_bm_empty'))}</div>`;
+        return;
+      }
+      body.innerHTML = bms.map(bm => `
+        <div class="bkr-sb-card" data-jump="${bm.page}">
+          <div class="row between">
+            <b>🔖 ${E(T('bk_page_lbl'))} ${bm.page}</b>
+            <button class="bkr-mini-del" data-delbm="${bm.id}" title="${E(T('bk_del'))}">×</button>
+          </div>
+          ${bm.label ? `<div class="bkr-sb-txt">${E(bm.label)}</div>` : ''}
+        </div>
+      `).join('');
+    } else {
+      const items = [];
+      (b.highlights || []).forEach(h => items.push({ kind: 'hl', obj: h, page: h.page, ts: h.ts || 0 }));
+      (b.notes || []).forEach(n => items.push({ kind: 'note', obj: n, page: n.page, ts: n.ts || 0 }));
+      items.sort((a, b) => a.page - b.page || a.ts - b.ts);
+      const filtered = items.filter(it => R.notesFilter === 'all' || it.kind === R.notesFilter);
+      body.innerHTML = `
+        <div class="bkr-nf-row">
+          <button class="bkr-nf ${R.notesFilter === 'all' ? 'on' : ''}" data-nf="all">${E(T('bk_filter_all'))} (${items.length})</button>
+          <button class="bkr-nf ${R.notesFilter === 'hl' ? 'on' : ''}" data-nf="hl">${E(T('bk_filter_hl'))}</button>
+          <button class="bkr-nf ${R.notesFilter === 'note' ? 'on' : ''}" data-nf="note">${E(T('bk_filter_note'))}</button>
+        </div>
+        ${filtered.length ? filtered.map(it => {
+          if (it.kind === 'hl') {
+            const h = it.obj;
+            const c = (HL_MAP[h.color] || HL_COLORS[0]).hex;
+            return `<div class="bkr-sb-card" style="border-left:3px solid ${c}" data-jump="${h.page}">
+              <div class="row between">
+                <span class="bkr-pg-pill">p.${h.page}</span>
+                <div class="row" style="gap:2px">
+                  <button class="bkr-mini-act" data-diaryhl="${h.id}" title="${E(T('bk_to_diary'))}">📓</button>
+                  <button class="bkr-mini-del" data-delhl="${h.id}" title="${E(T('bk_del'))}">×</button>
+                </div>
+              </div>
+              <div class="bkr-sb-quote">"${E(h.text)}"</div>
+              ${h.note ? `<div class="bkr-sb-txt">${E(h.note)}</div>` : ''}
+            </div>`;
+          }
+          const n = it.obj;
+          return `<div class="bkr-sb-card" data-jump="${n.page}">
+            <div class="row between">
+              <span class="bkr-pg-pill">📝 p.${n.page}</span>
+              <div class="row" style="gap:2px">
+                <button class="bkr-mini-act" data-diarynt="${n.id}" title="${E(T('bk_to_diary'))}">📓</button>
+                <button class="bkr-mini-del" data-delnt="${n.id}" title="${E(T('bk_del'))}">×</button>
+              </div>
+            </div>
+            <div class="bkr-sb-txt">${E(n.text)}</div>
+          </div>`;
+        }).join('') : `<div class="bkr-sb-empty">${E(T('bk_notes_empty'))}</div>`}
+      `;
+    }
+
+    body.onclick = e => {
+      const nf = e.target.closest('[data-nf]');
+      if (nf) { R.notesFilter = nf.dataset.nf; renderSidebar(); return; }
+      const dbm = e.target.closest('[data-delbm]');
+      if (dbm) {
+        e.stopPropagation();
+        b.bookmarks = b.bookmarks.filter(x => x.id !== dbm.dataset.delbm);
+        A.save(); updateBookmarkBtn(); renderSidebar(); return;
+      }
+      const dhl = e.target.closest('[data-delhl]');
+      if (dhl) {
+        e.stopPropagation();
+        const hl = b.highlights.find(x => x.id === dhl.dataset.delhl);
+        b.highlights = b.highlights.filter(x => x.id !== dhl.dataset.delhl);
+        A.save();
+        if (hl) { const holder = R.pageWrapMap.get(hl.page); if (holder) renderPageHighlights(hl.page, holder.querySelector('.bkr-hl-layer')); }
+        renderSidebar(); return;
+      }
+      const dnt = e.target.closest('[data-delnt]');
+      if (dnt) {
+        e.stopPropagation();
+        b.notes = b.notes.filter(x => x.id !== dnt.dataset.delnt);
+        A.save(); renderSidebar(); return;
+      }
+      const jhl = e.target.closest('[data-diaryhl]');
+      if (jhl) {
+        e.stopPropagation();
+        const hl = b.highlights.find(x => x.id === jhl.dataset.diaryhl);
+        if (hl) sendToDiary(b, hl.page, hl.text, hl.note);
+        return;
+      }
+      const jnt = e.target.closest('[data-diarynt]');
+      if (jnt) {
+        e.stopPropagation();
+        const nt = b.notes.find(x => x.id === jnt.dataset.diarynt);
+        if (nt) sendToDiary(b, nt.page, nt.text, '');
+        return;
+      }
+      const jump = e.target.closest('[data-jump]');
+      if (jump && jump.dataset.jump) goToPage(parseInt(jump.dataset.jump, 10));
+    };
+  }
+
+  // =========================================================================
+  // BOOKSHELF VIEW (inside main #view)
+  // =========================================================================
+  function hydrateCovers(root) {
+    root.querySelectorAll('[data-bkcard]').forEach(async card => {
+      const id = card.dataset.bkcard;
+      const img = card.querySelector('img.bk-cover-img');
+      const miss = card.querySelector('.bk-miss-badge');
+
+      // Check local PDF existence
+      if (!localFileExists.has(id)) {
+        const has = await idbGet(IDB_FILES, id);
+        localFileExists.set(id, !!has);
+      }
+      if (miss) miss.hidden = localFileExists.get(id) !== false;
+
+      if (!img) return;
+      const cached = coverUrlCache.get(id);
+      if (cached) { img.src = cached; img.hidden = false; return; }
+      const blob = await idbGet(IDB_COVERS, id);
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        coverUrlCache.set(id, url);
+        img.src = url;
+        img.hidden = false;
+      }
+    });
+  }
+
+  A.mods.books = {
+    id: 'books', order: 58, group: 'learn', icon: '📚',
+    titleKey: 'tab_books', shortKey: 'tab_books_s', subKey: 'sub_books',
+    fab: () => {
+      const inp = document.getElementById('bk-file-inp');
+      if (inp) inp.click();
+    },
+    render(el) {
+      const items = bk().items;
+      const total = items.length;
+      const readingCnt = items.filter(b => b.status === 'reading').length;
+      const doneCnt = items.filter(b => b.status === 'done').length;
+      const notesCnt = items.reduce((s, b) => s + ((b.notes || []).length + (b.highlights || []).length), 0);
+
+      const q = libFilter.q.trim().toLowerCase();
+      let shown = items.filter(b => {
+        if (libFilter.status !== 'all' && b.status !== libFilter.status) return false;
+        if (q && !(b.title || '').toLowerCase().includes(q) && !(b.author || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      shown = shown.slice().sort((a, b) => {
+        if (libFilter.sort === 'added') return (b.addedAt || 0) - (a.addedAt || 0);
+        if (libFilter.sort === 'title') return (a.title || '').localeCompare(b.title || '');
+        if (libFilter.sort === 'prog') {
+          const pa = a.numPages ? a.currentPage / a.numPages : 0;
+          const pb = b.numPages ? b.currentPage / b.numPages : 0;
+          return pb - pa;
+        }
+        return (b.lastReadAt || 0) - (a.lastReadAt || 0);
+      });
+
+      const editBook = editingBookId ? getBook(editingBookId) : null;
+
+      el.innerHTML = `
+        <input type="file" id="bk-file-inp" accept=".pdf,application/pdf" hidden>
+        <input type="file" id="bk-relink-inp" accept=".pdf,application/pdf" hidden>
+
+        <div class="grid g4 mb">
+          <div class="card stat"><div class="k">${E(T('bk_total'))}</div><div class="v num">${total}</div></div>
+          <div class="card stat"><div class="k">${E(T('bk_reading'))}</div><div class="v num">${readingCnt}</div></div>
+          <div class="card stat"><div class="k">${E(T('bk_done'))}</div><div class="v num">${doneCnt}</div></div>
+          <div class="card stat"><div class="k">${E(T('bk_notes_cnt'))}</div><div class="v num">${notesCnt}</div></div>
+        </div>
+
+        <div class="card mb bk-dropzone" id="bk-drop">
+          <div class="row between wrap" style="gap:10px">
+            <div class="row wrap" style="gap:8px;flex:1;min-width:220px">
+              <input id="bk-q" class="grow" value="${E(libFilter.q)}" placeholder="${E(T('bk_search_ph'))}">
+              <select id="bk-sort">
+                <option value="recent" ${libFilter.sort === 'recent' ? 'selected' : ''}>${E(T('bk_sort_recent'))}</option>
+                <option value="added" ${libFilter.sort === 'added' ? 'selected' : ''}>${E(T('bk_sort_added'))}</option>
+                <option value="title" ${libFilter.sort === 'title' ? 'selected' : ''}>${E(T('bk_sort_title'))}</option>
+                <option value="prog" ${libFilter.sort === 'prog' ? 'selected' : ''}>${E(T('bk_sort_prog'))}</option>
+              </select>
+            </div>
+            <button class="btn p" id="bk-add-btn">+ ${E(T('bk_add_pdf'))}</button>
+          </div>
+          <div class="tabs mt" style="margin-bottom:0">
+            ${['all', 'reading', 'want', 'done'].map(st => `<button class="tab ${libFilter.status === st ? 'on' : ''}" data-bkst="${st}">${E(T('bk_st_' + st))}</button>`).join('')}
+          </div>
+        </div>
+
+        ${editBook ? `
+          <div class="card mb bk-edit-card">
+            <div class="row between mb"><b>${E(T('bk_edit'))}</b><button class="btn s" id="bk-edit-cancel">${E(T('close'))}</button></div>
+            <div class="grid g3" style="gap:8px">
+              <input id="bk-ed-title" value="${E(editBook.title)}" placeholder="${E(T('bk_title_ph'))}">
+              <input id="bk-ed-author" value="${E(editBook.author || '')}" placeholder="${E(T('bk_author_ph'))}">
+              <select id="bk-ed-status">
+                <option value="reading" ${editBook.status === 'reading' ? 'selected' : ''}>${E(T('bk_st_reading'))}</option>
+                <option value="want" ${editBook.status === 'want' ? 'selected' : ''}>${E(T('bk_st_want'))}</option>
+                <option value="done" ${editBook.status === 'done' ? 'selected' : ''}>${E(T('bk_st_done'))}</option>
+              </select>
+            </div>
+            <div class="row mt" style="justify-content:flex-end;gap:8px">
+              <button class="btn p" id="bk-ed-save">${E(T('save'))}</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${shown.length ? `
+          <div class="bk-grid">
+            ${shown.map(b => {
+              const pct = b.numPages ? Math.min(100, Math.round((b.currentPage || 1) / b.numPages * 100)) : 0;
+              const nc = (b.notes || []).length + (b.highlights || []).length;
+              const bc = (b.bookmarks || []).length;
+              return `
+                <article class="card bk-card" data-bkcard="${E(b.id)}">
+                  <div class="bk-cover" data-open="${E(b.id)}">
+                    <img class="bk-cover-img" alt="" hidden>
+                    <div class="bk-cover-ph">
+                      <span class="bk-cover-ico">📖</span>
+                      <span class="bk-cover-title-ph">${E(b.title)}</span>
+                    </div>
+                    <span class="bk-status-pill st-${b.status}">${E(T('bk_st_' + b.status))}</span>
+                    <span class="bk-miss-badge" hidden>${E(T('bk_missing_local'))}</span>
+                  </div>
+                  <div class="bk-info">
+                    <div class="bk-title" title="${E(b.title)}">${E(b.title)}</div>
+                    <div class="bk-author">${E(b.author || T('bk_unknown_author'))}${b.fileSize ? ' · ' + fmtBytes(b.fileSize) : ''}</div>
+                    <div class="bk-prog">
+                      <div class="bar"><i style="width:${pct}%"></i></div>
+                      <div class="row between mute" style="font-size:11.5px;margin-top:4px">
+                        <span class="num">${b.numPages ? E(T('bk_page_prog', b.currentPage || 1, b.numPages)) : E(T('bk_no_pages'))}</span>
+                        <span class="num"><b>${pct}%</b></span>
+                      </div>
+                    </div>
+                    <div class="bk-meta mute" style="font-size:11.5px">
+                      🔖 ${bc} · 📝 ${nc}
+                    </div>
+                    <div class="bk-actions">
+                      <button class="btn p s grow" data-open="${E(b.id)}">${E(T('bk_open'))}</button>
+                      <button class="btn s icon-btn" data-relink="${E(b.id)}" title="${E(T('bk_relink'))}">📎</button>
+                      <button class="btn s icon-btn" data-exp="${E(b.id)}" title="${E(T('bk_export_md'))}">${A.svg('download', 14)}</button>
+                      <button class="btn s icon-btn" data-edit="${E(b.id)}" title="${E(T('bk_edit'))}">✎</button>
+                      <button class="btn s icon-btn" data-del="${E(b.id)}" title="${E(T('bk_del'))}">×</button>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="card empty-state" style="text-align:center;padding:36px 20px">
+            <div style="font-size:32px;margin-bottom:8px">📚</div>
+            <div><b>${E(items.length ? T('bk_no_match') : T('bk_empty'))}</b></div>
+            <div class="mute" style="font-size:12.5px;margin-top:6px">${E(T('bk_drop_hint'))}</div>
+          </div>
+        `}
+      `;
+
+      hydrateCovers(el);
+
+      const fileInp = el.querySelector('#bk-file-inp');
+      const relinkInp = el.querySelector('#bk-relink-inp');
+      let relinkTarget = '';
+
+      el.querySelector('#bk-add-btn').onclick = () => fileInp.click();
+      fileInp.onchange = () => { if (fileInp.files[0]) addPdfFile(fileInp.files[0]); fileInp.value = ''; };
+      relinkInp.onchange = () => { if (relinkInp.files[0] && relinkTarget) addPdfFile(relinkInp.files[0], relinkTarget); relinkInp.value = ''; relinkTarget = ''; };
+
+      // Drag and drop PDF anywhere on the module
+      el.ondragover = e => { e.preventDefault(); el.querySelector('#bk-drop').classList.add('drag'); };
+      el.ondragleave = e => { if (!el.contains(e.relatedTarget)) el.querySelector('#bk-drop').classList.remove('drag'); };
+      el.ondrop = e => {
+        e.preventDefault();
+        el.querySelector('#bk-drop').classList.remove('drag');
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) addPdfFile(f);
+      };
+
+      const qInp = el.querySelector('#bk-q');
+      let qt = null;
+      qInp.oninput = () => {
+        libFilter.q = qInp.value;
+        clearTimeout(qt);
+        qt = setTimeout(() => A.render(), 180);
+      };
+      el.querySelector('#bk-sort').onchange = e => { libFilter.sort = e.target.value; A.render(); };
+      el.querySelectorAll('[data-bkst]').forEach(btn => btn.onclick = () => { libFilter.status = btn.dataset.bkst; A.render(); });
+
+      if (editBook) {
+        el.querySelector('#bk-edit-cancel').onclick = () => { editingBookId = ''; A.render(); };
+        el.querySelector('#bk-ed-save').onclick = () => {
+          editBook.title = el.querySelector('#bk-ed-title').value.trim() || editBook.title;
+          editBook.author = el.querySelector('#bk-ed-author').value.trim();
+          editBook.status = el.querySelector('#bk-ed-status').value;
+          editingBookId = '';
+          A.save(); A.toast(T('bk_saved')); A.render();
+        };
+      }
+
+      el.onclick = e => {
+        const op = e.target.closest('[data-open]');
+        if (op) { openReader(op.dataset.open); return; }
+        const rl = e.target.closest('[data-relink]');
+        if (rl) { relinkTarget = rl.dataset.relink; relinkInp.click(); return; }
+        const ex = e.target.closest('[data-exp]');
+        if (ex) { const b = getBook(ex.dataset.exp); if (b) exportBookMarkdown(b); return; }
+        const ed = e.target.closest('[data-edit]');
+        if (ed) { editingBookId = ed.dataset.edit; A.render(); return; }
+        const dl = e.target.closest('[data-del]');
+        if (dl) {
+          const b = getBook(dl.dataset.del);
+          if (!b || !confirm(T('bk_del_confirm', b.title))) return;
+          bk().items = bk().items.filter(x => x.id !== b.id);
+          idbDel(IDB_FILES, b.id);
+          idbDel(IDB_COVERS, b.id);
+          const u = coverUrlCache.get(b.id);
+          if (u && u.startsWith('blob:')) URL.revokeObjectURL(u);
+          coverUrlCache.delete(b.id);
+          localFileExists.delete(b.id);
+          A.save(); A.toast(T('bk_deleted')); A.render();
+        }
+      };
+    }
+  };
+})(window.A);

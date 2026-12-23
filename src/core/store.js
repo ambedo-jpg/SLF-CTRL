@@ -1,7 +1,7 @@
 // Store: state + localStorage + migration + rolling 3-version JSON backups.
 window.A = window.A || { mods: {}, util: {} };
 (function (A) {
-  const APP_VERSION = '3.2.0';
+  const APP_VERSION = '3.9.1';
   const KEY = 'ambedo_v3';
   const BACKUP_KEY = 'ambedo_backups_v3';
   const OLD_KEYS = ['gh_vault_pro_plain_v2'];
@@ -29,6 +29,7 @@ window.A = window.A || { mods: {}, util: {} };
       monthlyExtras: {}, timesheet: {}, goals: [], diary: [], schedule: [], scheduleDone: {}, schedulePrefs: {},
       diaryPrefs: { paper: 'lined', font: 'patrick', fontSize: 16 },
       wardrobe: { items: [], outfits: [], wishlist: [] },
+      books: { items: [], prefs: { theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc' } },
       gym: {
         plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
         logs: {}, body: [], goal: 3,
@@ -66,6 +67,9 @@ window.A = window.A || { mods: {}, util: {} };
     if (!Array.isArray(m.wardrobe.items)) m.wardrobe.items = [];
     if (!Array.isArray(m.wardrobe.outfits)) m.wardrobe.outfits = [];
     if (!Array.isArray(m.wardrobe.wishlist)) m.wardrobe.wishlist = [];
+    m.books = Object.assign({ items: [], prefs: {} }, (raw && raw.books) || {});
+    if (!Array.isArray(m.books.items)) m.books.items = [];
+    m.books.prefs = Object.assign({ theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc' }, (raw && raw.books && raw.books.prefs) || {});
     m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;
     return m;
@@ -149,9 +153,11 @@ window.A = window.A || { mods: {}, util: {} };
       const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
       const b = new Blob([item.data], { type: 'application/json' });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
+      const url = URL.createObjectURL(b);
+      a.href = url;
       a.download = `ambedo-v${item.version}-${stamp}.json`;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
     restore: (id) => {
       const item = readBackups().find(x => x.id === id);

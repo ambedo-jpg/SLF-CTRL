@@ -49,10 +49,11 @@
     globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
     shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+    library: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>'
   };
   A.svg = (name, size) => `<svg class="i" width="${size || 18}" height="${size || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
-  const MOD_ICON = { home: 'home', finance: 'wallet', timesheet: 'calendar', goals: 'target', schedule: 'clock', diary: 'pen', gym: 'dumbbell', wardrobe: 'shirt', spanish: 'languages', toeic: 'book', settings: 'sliders' };
+  const MOD_ICON = { home: 'home', finance: 'wallet', timesheet: 'calendar', goals: 'target', schedule: 'clock', diary: 'pen', gym: 'dumbbell', wardrobe: 'shirt', books: 'library', spanish: 'languages', toeic: 'book', settings: 'sliders' };
 
   // ---- Device-local UI prefs (not synced) ----
   const UI_KEY = 'ambedo_ui';
@@ -228,7 +229,7 @@
     const absUrl = p => { try { return new URL(p, document.baseURI).href; } catch (_) { return p; } };
     if (on) {
       if (o.bg === 'upload' && customBgUrl) img = `url("${customBgUrl}")`;
-      else if (o.bg === 'url' && o.bgUrl) img = `url("${o.bgUrl.replace(/"/g, '\\"')}")`;
+      else if (o.bg === 'url' && /^https?:\/\//i.test(String(o.bgUrl || '').trim())) img = `url("${String(o.bgUrl).trim().replace(/"/g, '\\"')}")`;
       else if (o.bg === 'none') img = 'none';
       else if (BG_PRESETS[o.bg]) img = `url("${absUrl(BG_PRESETS[o.bg])}")`;
       else img = `url("${absUrl(BG_PRESETS.ghibli)}")`;
@@ -313,8 +314,20 @@
     if (themeBtn) { themeBtn.innerHTML = A.svg(A.isDark() ? 'sun' : 'moon', 16); themeBtn.title = A.t('theme_toggle'); themeBtn.setAttribute('aria-label', A.t('theme_toggle')); }
     const fab = $('#fab');
     if (fab) { fab.hidden = cur.id === 'settings'; fab.setAttribute('aria-label', A.t('fab_add')); }
-    $('#view').innerHTML = cur.render();
-    if (cur.after) cur.after();
+    try {
+      $('#view').innerHTML = cur.render();
+      if (cur.after) cur.after();
+    } catch (err) {
+      console.error('Render error in', cur.id, err);
+      $('#view').innerHTML = `<div class="card">
+        <h2>${E(A.t('err_render_title'))}</h2>
+        <p class="sub" style="margin:0 0 12px">${E(A.t('err_render_desc'))}</p>
+        <div class="row">
+          <button class="btn p" data-go="home">${E(A.t('err_go_home'))}</button>
+          <button class="btn" data-go="settings">${E(A.t('err_go_settings'))}</button>
+        </div>
+      </div>`;
+    }
     if (fk) {
       const el = $('#view').querySelector(fk.sel);
       if (el) { el.focus({ preventScroll: true }); try { if (fk.start != null) el.setSelectionRange(fk.start, fk.end); } catch (e) {} }
