@@ -751,7 +751,9 @@ html.glass:not(.no-bg-img) body::before {
   background-size: cover;
   background-repeat: no-repeat;
   filter: blur(var(--bg-blur));
-  transform: scale(1.03);
+  transform: scale(1.03) translateZ(0);
+  will-change: transform;
+  contain: strict;
 }
 html.glass:not(.no-bg-img) body::after {
   content: "";
@@ -770,8 +772,8 @@ html.glass[data-theme="sunset"]:not(.no-bg-img) body::after {
 
 html.glass #side {
   background: rgba(255, 255, 255, var(--glass-alpha));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(min(var(--glass-blur), 12px)) saturate(min(var(--glass-sat), 135%));
+  backdrop-filter: blur(min(var(--glass-blur), 12px)) saturate(min(var(--glass-sat), 135%));
   border-right: 1px solid rgba(255, 255, 255, 0.55);
   box-shadow: 4px 0 28px rgba(10, 30, 18, 0.12);
 }
@@ -786,8 +788,8 @@ html.glass[data-theme="sunset"] #side {
 
 html.glass header.top {
   background: rgba(255, 255, 255, var(--glass-alpha-soft));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(min(var(--glass-blur), 12px)) saturate(min(var(--glass-sat), 135%));
+  backdrop-filter: blur(min(var(--glass-blur), 12px)) saturate(min(var(--glass-sat), 135%));
   border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 0 0 var(--r) var(--r);
 }
@@ -801,12 +803,13 @@ html.glass[data-theme="sunset"] header.top {
 
 html.glass .card:not(.paper-lined):not(.paper-grid):not(.paper-dot):not(.paper-vintage) {
   background: rgba(255, 255, 255, var(--glass-alpha));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(min(var(--glass-blur), 10px)) saturate(min(var(--glass-sat), 128%));
+  backdrop-filter: blur(min(var(--glass-blur), 10px)) saturate(min(var(--glass-sat), 128%));
   border: 1px solid rgba(255, 255, 255, 0.62);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
     0 10px 30px -12px rgba(10, 32, 20, 0.22);
+  contain: layout style;
 }
 html.glass.dark .card:not(.paper-lined):not(.paper-grid):not(.paper-dot):not(.paper-vintage),
 html.glass[data-theme="midnight"] .card:not(.paper-lined):not(.paper-grid):not(.paper-dot):not(.paper-vintage),

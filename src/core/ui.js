@@ -107,10 +107,11 @@
     })(t0);
   };
 
-  const mod = () => A.mods[A.state.tab] || A.mods.home;
+  const PAUSED_TABS = ['spanish', 'toeic']; // Kept in codebase for easy re-enabling later
+  const mod = () => (!PAUSED_TABS.includes(A.state.tab) && A.mods[A.state.tab]) || A.mods.home;
   const list = () => {
     const order = (A.state && A.state.tabOrder) || [];
-    const arr = Object.values(A.mods);
+    const arr = Object.values(A.mods).filter(m => !PAUSED_TABS.includes(m.id));
     return arr.sort((a, b) => {
       const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
       if (ia !== -1 || ib !== -1) {
@@ -121,7 +122,7 @@
       return a.order - b.order;
     });
   };
-  const isTabVisible = id => id === 'settings' || !((A.state && A.state.hiddenTabs) || []).includes(id);
+  const isTabVisible = id => id === 'settings' || (!PAUSED_TABS.includes(id) && !((A.state && A.state.hiddenTabs) || []).includes(id));
   A.orderedMods = list;
   A.isTabVisible = isTabVisible;
 

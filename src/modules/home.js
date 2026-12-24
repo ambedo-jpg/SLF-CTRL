@@ -113,9 +113,11 @@
       return card('timesheet', T('home_ts'), ctx.tsN ? E(T('home_ts_periods', ctx.tsN)) : E(T('home_ts_none')), E(T('home_ts_sub', U.vnd(A.timesheetStats(ctx.ym).total))));
     }
     if (id === 'spanish') {
+      if (!A.es) return '';
       return card('spanish', T('home_es'), E(T('home_due_cards', ctx.due)), E(T('home_es_sub', U.streakNow('es'), A.es.learned(), A.es.total)));
     }
     if (id === 'toeic') {
+      if (!A.toeicInfo) return '';
       return card('toeic', T('home_toeic'), E(T('home_due_cards', ctx.td)), ctx.dl === null ? E(T('home_no_exam')) : ctx.dl > 0 ? E(T('home_days_left', ctx.dl)) : E(T('home_exam_passed')));
     }
     if (id === 'goals') {
@@ -178,7 +180,9 @@
       const dy = A.gym.dailyOf(t);
       const stepT = Number(s.gym.stepTarget) || 8000, waterT = Number(s.gym.waterTarget) || 2500;
       const tsN = A.timesheetEntry ? A.timesheetEntry(t).n : (typeof s.timesheet[t] === 'object' ? (s.timesheet[t].n || 0) : (s.timesheet[t] || 0));
-      const due = A.es.dueCount(), td = A.toeicInfo.due(), dl = A.toeicInfo.daysLeft();
+      const due = A.es ? A.es.dueCount() : 0;
+      const td = A.toeicInfo ? A.toeicInfo.due() : 0;
+      const dl = A.toeicInfo ? A.toeicInfo.daysLeft() : null;
       const wk = A.gym.weekDone(t), goal = Number(s.gym.goal) || 3;
       const h = new Date().getHours();
       const hi = T(h < 11 ? 'home_hi_morning' : h < 18 ? 'home_hi_afternoon' : 'home_hi_evening', (s.owner || '').split(' ').pop() || 'bạn');
@@ -187,9 +191,9 @@
       const ctx = { t, ym, st, safe, total, gp, gl, tsN, due, td, dl, wk };
 
       const chips = [
-        U.streakNow('es') ? `<span class="chip">${A.svg('flame', 14)} ${E(T('home_streak_es'))}: ${U.streakNow('es')}</span>` : '',
+        A.es && U.streakNow('es') ? `<span class="chip">${A.svg('flame', 14)} ${E(T('home_streak_es'))}: ${U.streakNow('es')}</span>` : '',
         A.gym.gymStreak() ? `<span class="chip">${A.svg('dumbbell', 14)} ${E(T('home_streak_gym'))}: ${A.gym.gymStreak()}</span>` : '',
-        dl !== null && dl > 0 ? `<span class="chip">${A.svg('book', 14)} TOEIC: ${E(T('home_days_left', dl))}</span>` : ''
+        A.toeicInfo && dl !== null && dl > 0 ? `<span class="chip">${A.svg('book', 14)} TOEIC: ${E(T('home_days_left', dl))}</span>` : ''
       ].join('');
 
       const banner = A.sync && !A.sync.user && !A.ui.hideSyncBanner ? `
