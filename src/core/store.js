@@ -19,7 +19,7 @@ window.A = window.A || { mods: {}, util: {} };
       glassOpts: { bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 },
       uiPrefs: { density: 'cozy', font: 'sans', cardStyle: 'glass' },
       homePrefs: {
-        order: ['finance', 'gym', 'books', 'schedule', 'timesheet', 'spanish', 'toeic', 'goals', 'quote', 'music'],
+        order: ['finance', 'gym', 'books', 'schedule', 'timesheet', 'goals', 'quote', 'music'],
         hidden: [],
         showHero: true, showCharts: true, showQuick: true
       },
@@ -70,10 +70,10 @@ window.A = window.A || { mods: {}, util: {} };
     m.glassOpts = Object.assign({ bg: 'ghibli', bgUrl: '', opacity: 66, blur: 18, sat: 155, dim: 24, bgBlur: 0, radius: 14 }, (raw && raw.glassOpts) || {});
     m.uiPrefs = Object.assign({ density: 'cozy', font: 'sans', cardStyle: 'glass' }, (raw && raw.uiPrefs) || {});
     m.homePrefs = Object.assign({
-      order: ['finance', 'gym', 'books', 'schedule', 'timesheet', 'spanish', 'toeic', 'goals', 'quote', 'music'],
+      order: ['finance', 'gym', 'books', 'schedule', 'timesheet', 'goals', 'quote', 'music'],
       hidden: [], showHero: true, showCharts: true, showQuick: true
     }, (raw && raw.homePrefs) || {});
-    if (!Array.isArray(m.homePrefs.order)) m.homePrefs.order = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'spanish', 'toeic', 'goals', 'quote', 'music'];
+    if (!Array.isArray(m.homePrefs.order)) m.homePrefs.order = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'goals', 'quote', 'music'];
     if (!Array.isArray(m.homePrefs.hidden)) m.homePrefs.hidden = [];
     m.diaryPrefs = Object.assign({ paper: 'lined', font: 'patrick', fontSize: 16 }, (raw && raw.diaryPrefs) || {});
     m.wardrobe = Object.assign({ items: [], outfits: [], wishlist: [] }, (raw && raw.wardrobe) || {});
@@ -141,7 +141,7 @@ window.A = window.A || { mods: {}, util: {} };
   }
   function pushBackup(obj, reason, verOverride) {
     if (!obj) return;
-    const json = JSON.stringify(obj, null, 2);
+    const json = JSON.stringify(obj);
     const list = readBackups();
     const now = Date.now();
     const ver = verOverride || obj.appVersion || APP_VERSION;

@@ -692,7 +692,18 @@
       hydrateImages(view);
 
       const s = document.getElementById('wd-search');
-      if (s) s.oninput = e => { filters.q = e.target.value; A.render(); const n = document.getElementById('wd-search'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
+      if (s) {
+        let wdSearchTimer = null;
+        s.oninput = e => {
+          filters.q = e.target.value;
+          clearTimeout(wdSearchTimer);
+          wdSearchTimer = setTimeout(() => {
+            A.render();
+            const n = document.getElementById('wd-search');
+            if (n) { n.focus({ preventScroll: true }); n.setSelectionRange(n.value.length, n.value.length); }
+          }, 180);
+        };
+      }
       const fo = document.getElementById('wd-f-occ');
       if (fo) fo.onchange = e => { filters.occ = e.target.value; A.render(); };
       const fs = document.getElementById('wd-f-sea');

@@ -183,6 +183,17 @@
     return `${d}/${m}/${y}`;
   }
 
+  let diaryFontsLoaded = false;
+  function ensureDiaryFonts() {
+    if (diaryFontsLoaded || document.getElementById('dry-fonts-css')) return;
+    diaryFontsLoaded = true;
+    const link = document.createElement('link');
+    link.id = 'dry-fonts-css';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@500;700&family=Patrick+Hand&display=swap';
+    document.head.appendChild(link);
+  }
+
   const mod = A.mods.diary = {
     id: 'diary', group: 'main', order: 5, icon: '📝',
     label: 'Nhật ký', short: 'Nhật ký', labelEn: 'Diary', shortEn: 'Diary',
@@ -192,6 +203,7 @@
     openMusic: {}, expanded: {},
 
     render() {
+      ensureDiaryFonts();
       const s = S();
       if (!Array.isArray(s.diary)) s.diary = [];
       const prefs = prefsOf();

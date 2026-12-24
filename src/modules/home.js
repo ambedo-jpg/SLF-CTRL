@@ -1,6 +1,6 @@
 (function (A) {
   const U = A.util, S = () => A.state, E = U.esc, T = A.t;
-  const DEFAULT_ORDER = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'spanish', 'toeic', 'goals', 'quote', 'music'];
+  const DEFAULT_ORDER = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'goals', 'quote', 'music'];
   let customizing = false;
   let dragId = '';
 

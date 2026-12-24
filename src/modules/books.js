@@ -2457,7 +2457,17 @@
           const ex = e.target.closest('[data-exp]');
           if (ex) { const b = getBook(ex.dataset.exp); if (b) exportBookMarkdown(b); return; }
           const ed = e.target.closest('[data-edit]');
-          if (ed) { editingBookId = ed.dataset.edit; A.render(); return; }
+          if (ed) {
+            editingBookId = ed.dataset.edit;
+            A.render();
+            requestAnimationFrame(() => {
+              const card = document.querySelector('.bk-edit-card');
+              if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const inp = document.getElementById('bk-ed-title');
+              if (inp) inp.focus({ preventScroll: true });
+            });
+            return;
+          }
           const dl = e.target.closest('[data-del]');
           if (dl) {
             const b = getBook(dl.dataset.del);
@@ -2518,7 +2528,20 @@
           const fav = e.target.closest('[data-mvfav]');
           if (fav) { const m = bk().movies.find(x => x.id === fav.dataset.mvfav); if (m) { m.fav = !m.fav; A.save(); A.render(); } return; }
           const ed = e.target.closest('[data-mvedit]');
-          if (ed) { editMovId = ed.dataset.mvedit; movFormOpen = true; A.render(); return; }
+          if (ed) {
+            editMovId = ed.dataset.mvedit;
+            movFormOpen = true;
+            A.render();
+            requestAnimationFrame(() => {
+              const inp = document.getElementById('mv-title');
+              if (inp) {
+                const card = inp.closest('.card');
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                inp.focus({ preventScroll: true });
+              }
+            });
+            return;
+          }
           const dl = e.target.closest('[data-mvdel]');
           if (dl) {
             const m = bk().movies.find(x => x.id === dl.dataset.mvdel);
@@ -2581,7 +2604,20 @@
           const fv = e.target.closest('[data-musfav]');
           if (fv) { const m = bk().music.find(x => x.id === fv.dataset.musfav); if (m) { m.fav = !m.fav; A.save(); A.render(); } return; }
           const ed = e.target.closest('[data-musedit]');
-          if (ed) { editMusId = ed.dataset.musedit; musFormOpen = true; A.render(); return; }
+          if (ed) {
+            editMusId = ed.dataset.musedit;
+            musFormOpen = true;
+            A.render();
+            requestAnimationFrame(() => {
+              const inp = document.getElementById('mus-title');
+              if (inp) {
+                const card = inp.closest('.card');
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                inp.focus({ preventScroll: true });
+              }
+            });
+            return;
+          }
           const dl = e.target.closest('[data-musdel]');
           if (dl) {
             const m = bk().music.find(x => x.id === dl.dataset.musdel);
