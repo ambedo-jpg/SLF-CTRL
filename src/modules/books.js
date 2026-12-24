@@ -45,7 +45,12 @@
       bk_copy: 'Copy', bk_copied: 'Đã copy', bk_to_diary: 'Chép sang Nhật ký', bk_sent_diary: 'Đã gửi trích dẫn sang Nhật ký!',
       bk_filter_all: 'Tất cả', bk_filter_hl: 'Highlight', bk_filter_note: 'Note',
       bk_fullscreen: 'Toàn màn hình', bk_focus: 'Ẩn thanh công cụ (H)', bk_shortcuts: 'Phím tắt: ←/→ lật trang · B bookmark · N note · Ctrl+F tìm · H ẩn thanh · F toàn màn hình · Esc đóng',
-      bk_page_lbl: 'Trang', bk_unknown_author: 'Chưa rõ tác giả', bk_exported: 'Đã xuất file Markdown'
+      bk_page_lbl: 'Trang', bk_unknown_author: 'Chưa rõ tác giả', bk_exported: 'Đã xuất file Markdown',
+      bk_layout_wide: 'Lưới lớn', bk_layout_grid: 'Lưới chuẩn', bk_layout_compact: 'Lưới gọn', bk_layout_list: 'Danh sách',
+      bk_cover_lbl: 'Ảnh bìa sách', bk_cover_pick: 'Đổi ảnh bìa', bk_cover_reset: 'Bìa PDF gốc',
+      bk_cover_url_ph: 'Hoặc dán link ảnh (https://…)', bk_cover_drop_hint: 'Kéo thả ảnh vào đây',
+      bk_cover_saved: 'Đã cập nhật ảnh bìa!', bk_cover_reset_ok: 'Đã đặt lại bìa PDF gốc',
+      bk_invalid_img: 'Vui lòng chọn file ảnh hợp lệ.', bk_cover_err: 'Không xử lý được ảnh bìa này.'
     },
     en: {
       bk_add_pdf: 'Add PDF', bk_drop_hint: 'Drop a PDF file here or click "Add PDF" to start your bookshelf.',
@@ -75,7 +80,12 @@
       bk_copy: 'Copy', bk_copied: 'Copied', bk_to_diary: 'Send to Diary', bk_sent_diary: 'Sent quote to Diary!',
       bk_filter_all: 'All', bk_filter_hl: 'Highlights', bk_filter_note: 'Notes',
       bk_fullscreen: 'Fullscreen', bk_focus: 'Focus mode (H)', bk_shortcuts: 'Shortcuts: ←/→ turn page · B bookmark · N note · Ctrl+F find · H focus · F fullscreen · Esc close',
-      bk_page_lbl: 'Page', bk_unknown_author: 'Unknown author', bk_exported: 'Exported Markdown'
+      bk_page_lbl: 'Page', bk_unknown_author: 'Unknown author', bk_exported: 'Exported Markdown',
+      bk_layout_wide: 'Large grid', bk_layout_grid: 'Standard grid', bk_layout_compact: 'Compact grid', bk_layout_list: 'List view',
+      bk_cover_lbl: 'Book cover', bk_cover_pick: 'Change cover', bk_cover_reset: 'Reset to PDF',
+      bk_cover_url_ph: 'Or paste image URL (https://…)', bk_cover_drop_hint: 'Drop an image here',
+      bk_cover_saved: 'Cover updated!', bk_cover_reset_ok: 'Reset to PDF cover',
+      bk_invalid_img: 'Please select a valid image file.', bk_cover_err: 'Could not process this image.'
     }
   };
   const T = (key, ...args) => {
@@ -96,7 +106,7 @@
     if (!S().books.activeTab) S().books.activeTab = 'books';
     if (!S().books.prefs) S().books.prefs = {};
     S().books.prefs = Object.assign({
-      theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: ''
+      theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: '', libLayout: 'grid'
     }, S().books.prefs);
     return S().books;
   }
@@ -139,6 +149,25 @@
   };
   const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const fmtBytes = b => !b ? '' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+
+  const LAYOUT_OPTS = [
+    { id: 'wide', key: 'bk_layout_wide', svg: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>' },
+    { id: 'grid', key: 'bk_layout_grid', svg: '<rect x="3" y="4" width="4.8" height="6.5" rx="1"/><rect x="9.6" y="4" width="4.8" height="6.5" rx="1"/><rect x="16.2" y="4" width="4.8" height="6.5" rx="1"/><rect x="3" y="13.5" width="4.8" height="6.5" rx="1"/><rect x="9.6" y="13.5" width="4.8" height="6.5" rx="1"/><rect x="16.2" y="13.5" width="4.8" height="6.5" rx="1"/>' },
+    { id: 'compact', key: 'bk_layout_compact', svg: '<rect x="2.5" y="3" width="3.5" height="4.5" rx=".8"/><rect x="7.7" y="3" width="3.5" height="4.5" rx=".8"/><rect x="12.8" y="3" width="3.5" height="4.5" rx=".8"/><rect x="18" y="3" width="3.5" height="4.5" rx=".8"/><rect x="2.5" y="9.75" width="3.5" height="4.5" rx=".8"/><rect x="7.7" y="9.75" width="3.5" height="4.5" rx=".8"/><rect x="12.8" y="9.75" width="3.5" height="4.5" rx=".8"/><rect x="18" y="9.75" width="3.5" height="4.5" rx=".8"/><rect x="2.5" y="16.5" width="3.5" height="4.5" rx=".8"/><rect x="7.7" y="16.5" width="3.5" height="4.5" rx=".8"/><rect x="12.8" y="16.5" width="3.5" height="4.5" rx=".8"/><rect x="18" y="16.5" width="3.5" height="4.5" rx=".8"/>' },
+    { id: 'list', key: 'bk_layout_list', svg: '<rect x="3" y="4" width="4" height="4" rx=".8"/><path d="M10 6h11"/><rect x="3" y="10" width="4" height="4" rx=".8"/><path d="M10 12h11"/><rect x="3" y="16" width="4" height="4" rx=".8"/><path d="M10 18h11"/>' }
+  ];
+  function currentLayout() {
+    const l = prefs().libLayout;
+    return LAYOUT_OPTS.some(o => o.id === l) ? l : 'grid';
+  }
+  function renderLayoutSwitch() {
+    const cur = currentLayout();
+    return `<div class="bk-layout-seg" role="group" aria-label="Layout">
+      ${LAYOUT_OPTS.map(o => `<button type="button" class="bk-layout-btn ${cur === o.id ? 'on' : ''}" data-bklayout="${o.id}" title="${E(T(o.key))}" aria-label="${E(T(o.key))}" aria-pressed="${cur === o.id}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${o.svg}</svg>
+      </button>`).join('')}
+    </div>`;
+  }
 
   // ---- IndexedDB (separate DB for PDFs & covers) ----
   let idbPromise = null;
@@ -231,12 +260,12 @@
 
   function getBook(id) { return bk().items.find(b => b.id === id) || null; }
 
-  // ---- Cover generation ----
+  // ---- Cover generation & custom covers ----
   async function generateCover(pdf, bookId) {
     try {
       const page = await pdf.getPage(1);
       const vp0 = page.getViewport({ scale: 1 });
-      const targetW = 300;
+      const targetW = 360;
       const vp = page.getViewport({ scale: targetW / vp0.width });
       const c = document.createElement('canvas');
       c.width = Math.round(vp.width);
@@ -245,7 +274,7 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, c.width, c.height);
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
-      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
+      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
       if (blob) {
         await idbPut(IDB_COVERS, bookId, blob);
         const old = coverUrlCache.get(bookId);
@@ -253,6 +282,81 @@
         coverUrlCache.set(bookId, URL.createObjectURL(blob));
       }
     } catch (e) {}
+  }
+
+  function fileToImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+      img.src = url;
+    });
+  }
+
+  async function compressCoverImage(file) {
+    const img = await fileToImage(file);
+    const sw = img.naturalWidth || img.width;
+    const sh = img.naturalHeight || img.height;
+    const maxW = 560, maxH = 840;
+    const scale = Math.min(1, maxW / sw, maxH / sh);
+    const dw = Math.max(1, Math.round(sw * scale));
+    const dh = Math.max(1, Math.round(sh * scale));
+    const c = document.createElement('canvas');
+    c.width = dw;
+    c.height = dh;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, dw, dh);
+    ctx.drawImage(img, 0, 0, dw, dh);
+    return new Promise(res => c.toBlob(res, 'image/jpeg', 0.86));
+  }
+
+  async function setBookCoverFromFile(bookId, file) {
+    const b = getBook(bookId);
+    if (!b) return;
+    if (!file || (!/^image\//i.test(file.type) && !/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file.name))) {
+      return A.toast(T('bk_invalid_img'));
+    }
+    try {
+      const blob = await compressCoverImage(file);
+      if (!blob) return A.toast(T('bk_cover_err'));
+      const ok = await idbPut(IDB_COVERS, b.id, blob);
+      if (!ok) return A.toast(T('bk_cover_err'));
+      const old = coverUrlCache.get(b.id);
+      if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
+      coverUrlCache.set(b.id, URL.createObjectURL(blob));
+      b.customCover = true;
+      b.coverUrl = '';
+      A.save();
+      A.toast(T('bk_cover_saved'));
+      A.render();
+    } catch (e) {
+      A.toast(T('bk_cover_err'));
+    }
+  }
+
+  async function resetBookCover(bookId) {
+    const b = getBook(bookId);
+    if (!b) return;
+    b.customCover = false;
+    b.coverUrl = '';
+    const old = coverUrlCache.get(b.id);
+    if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
+    coverUrlCache.delete(b.id);
+    await idbDel(IDB_COVERS, b.id);
+    const buf = await idbGet(IDB_FILES, b.id);
+    if (buf) {
+      try {
+        const lib = await loadPdfJs();
+        const pdf = await lib.getDocument({ data: buf.slice(0) }).promise;
+        await generateCover(pdf, b.id);
+        try { pdf.destroy(); } catch (e) {}
+      } catch (e) {}
+    }
+    A.save();
+    A.toast(T('bk_cover_reset_ok'));
+    A.render();
   }
 
   async function addPdfFile(file, relinkBookId) {
@@ -280,7 +384,7 @@
       if (!b.numPages) b.numPages = numPages;
       b.fileName = file.name;
       b.fileSize = file.size;
-      await generateCover(pdf, b.id);
+      if (!b.customCover) await generateCover(pdf, b.id);
       A.save();
       A.toast(T('bk_relinked'));
       A.render();
@@ -427,7 +531,7 @@
     if (book.status === 'want') book.status = 'reading';
     A.save();
 
-    if (!coverUrlCache.has(book.id)) generateCover(pdf, book.id);
+    if (!book.customCover && !coverUrlCache.has(book.id)) generateCover(pdf, book.id);
 
     // Load PDF outline (TOC)
     resolveOutline(pdf).then(list => {
@@ -1520,6 +1624,7 @@
   function hydrateCovers(root) {
     root.querySelectorAll('[data-bkcard]').forEach(async card => {
       const id = card.dataset.bkcard;
+      const b = getBook(id);
       const img = card.querySelector('img.bk-cover-img');
       const miss = card.querySelector('.bk-miss-badge');
 
@@ -1531,6 +1636,29 @@
       if (miss) miss.hidden = localFileExists.get(id) !== false;
 
       if (!img) return;
+      if (b && b.customCover && b.coverUrl) {
+        img.src = b.coverUrl;
+        img.hidden = false;
+        return;
+      }
+      const cached = coverUrlCache.get(id);
+      if (cached) { img.src = cached; img.hidden = false; return; }
+      const blob = await idbGet(IDB_COVERS, id);
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        coverUrlCache.set(id, url);
+        img.src = url;
+        img.hidden = false;
+      }
+    });
+    root.querySelectorAll('img[data-bkcover-preview]').forEach(async img => {
+      const id = img.dataset.bkcoverPreview;
+      const b = getBook(id);
+      if (b && b.customCover && b.coverUrl) {
+        img.src = b.coverUrl;
+        img.hidden = false;
+        return;
+      }
       const cached = coverUrlCache.get(id);
       if (cached) { img.src = cached; img.hidden = false; return; }
       const blob = await idbGet(IDB_COVERS, id);
@@ -1597,6 +1725,7 @@
     return `
       <input type="file" id="bk-file-inp" accept=".pdf,application/pdf" hidden>
       <input type="file" id="bk-relink-inp" accept=".pdf,application/pdf" hidden>
+      <input type="file" id="bk-cover-inp" accept="image/*" hidden>
 
       <div class="grid g4 mb">
         <div class="card stat"><div class="k">${E(T('bk_total'))}</div><div class="v num">${total}</div></div>
@@ -1616,7 +1745,10 @@
               <option value="prog" ${libFilter.sort === 'prog' ? 'selected' : ''}>${E(T('bk_sort_prog'))}</option>
             </select>
           </div>
-          <button type="button" class="btn p" id="bk-add-btn">+ ${E(T('bk_add_pdf'))}</button>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            ${renderLayoutSwitch()}
+            <button type="button" class="btn p" id="bk-add-btn">+ ${E(T('bk_add_pdf'))}</button>
+          </div>
         </div>
         <div class="bk-pills">
           ${['all', 'reading', 'want', 'done'].map(st => `<button type="button" class="bk-pill ${libFilter.status === st ? 'on' : ''}" data-bkst="${st}"><span>${E(T('bk_st_' + st))}</span><em class="num">${stCounts[st]}</em></button>`).join('')}
@@ -1626,36 +1758,60 @@
       ${editBook ? `
         <div class="card mb bk-edit-card">
           <div class="row between mb"><b>${E(T('bk_edit'))}</b><button type="button" class="btn s" id="bk-edit-cancel">${E(T('close'))}</button></div>
-          <div class="grid g3" style="gap:8px">
-            <input id="bk-ed-title" value="${E(editBook.title)}" placeholder="${E(T('bk_title_ph'))}">
-            <input id="bk-ed-author" value="${E(editBook.author || '')}" placeholder="${E(T('bk_author_ph'))}">
-            <select id="bk-ed-status">
-              <option value="reading" ${editBook.status === 'reading' ? 'selected' : ''}>${E(T('bk_st_reading'))}</option>
-              <option value="want" ${editBook.status === 'want' ? 'selected' : ''}>${E(T('bk_st_want'))}</option>
-              <option value="done" ${editBook.status === 'done' ? 'selected' : ''}>${E(T('bk_st_done'))}</option>
-            </select>
-          </div>
-          <div class="row mt" style="justify-content:flex-end;gap:8px">
-            <button type="button" class="btn p" id="bk-ed-save">${E(T('save'))}</button>
+          <div class="bk-edit-layout">
+            <div class="bk-edit-cover-col">
+              <div class="bk-edit-cover-box" id="bk-ed-cover-drop" data-coverpick="${E(editBook.id)}" title="${E(T('bk_cover_drop_hint'))}">
+                <img class="bk-cover-img" data-bkcover-preview="${E(editBook.id)}" alt="" hidden>
+                <div class="bk-cover-ph">
+                  <span class="bk-cover-ico">🖼️</span>
+                  <span class="bk-cover-hint-txt">${E(T('bk_cover_drop_hint'))}</span>
+                </div>
+              </div>
+              <div class="bk-edit-cover-btns">
+                <button type="button" class="btn s" data-coverpick="${E(editBook.id)}">🖼️ ${E(T('bk_cover_pick'))}</button>
+                ${editBook.customCover ? `<button type="button" class="btn s" id="bk-cover-reset" data-coverreset="${E(editBook.id)}">↺ ${E(T('bk_cover_reset'))}</button>` : ''}
+              </div>
+            </div>
+            <div class="bk-edit-fields-col">
+              <div class="grid g2" style="gap:8px">
+                <input id="bk-ed-title" value="${E(editBook.title)}" placeholder="${E(T('bk_title_ph'))}">
+                <input id="bk-ed-author" value="${E(editBook.author || '')}" placeholder="${E(T('bk_author_ph'))}">
+              </div>
+              <div class="grid g2" style="gap:8px">
+                <select id="bk-ed-status">
+                  <option value="reading" ${editBook.status === 'reading' ? 'selected' : ''}>${E(T('bk_st_reading'))}</option>
+                  <option value="want" ${editBook.status === 'want' ? 'selected' : ''}>${E(T('bk_st_want'))}</option>
+                  <option value="done" ${editBook.status === 'done' ? 'selected' : ''}>${E(T('bk_st_done'))}</option>
+                </select>
+                <input id="bk-ed-cover-url" value="${E(editBook.coverUrl || '')}" placeholder="${E(T('bk_cover_url_ph'))}">
+              </div>
+              <div class="row mt" style="justify-content:flex-end;gap:8px;margin-top:auto">
+                <button type="button" class="btn s" id="bk-edit-cancel-2">${E(T('close'))}</button>
+                <button type="button" class="btn p" id="bk-ed-save">${E(T('save'))}</button>
+              </div>
+            </div>
           </div>
         </div>
       ` : ''}
 
       ${shown.length ? `
-        <div class="bk-grid">
+        <div class="bk-grid layout-${currentLayout()}">
           ${shown.map(b => {
             const pct = b.numPages ? Math.min(100, Math.round((b.currentPage || 1) / b.numPages * 100)) : 0;
             const nc = (b.notes || []).length + (b.highlights || []).length;
             const bc = (b.bookmarks || []).length;
             return `
               <article class="card bk-card" data-bkcard="${E(b.id)}">
-                <div class="bk-cover" data-open="${E(b.id)}">
+                <div class="bk-cover" data-open="${E(b.id)}" data-coverdrop="${E(b.id)}">
                   <img class="bk-cover-img" alt="" hidden>
                   <div class="bk-cover-ph">
                     <span class="bk-cover-ico">📖</span>
                     <span class="bk-cover-title-ph">${E(b.title)}</span>
                   </div>
                   <span class="bk-status-pill st-${b.status}">${E(T('bk_st_' + b.status))}</span>
+                  <button type="button" class="bk-cover-edit-btn" data-coverpick="${E(b.id)}" title="${E(T('bk_cover_pick'))}" aria-label="${E(T('bk_cover_pick'))}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                  </button>
                   <span class="bk-miss-badge" hidden>${E(T('bk_missing_local'))}</span>
                 </div>
                 <div class="bk-info">
@@ -1737,7 +1893,8 @@
               <option value="title" ${movFilter.sort === 'title' ? 'selected' : ''}>${E(L('Tên A–Z', 'Title A–Z'))}</option>
             </select>
           </div>
-          <div class="row" style="gap:6px">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            ${renderLayoutSwitch()}
             <button type="button" class="btn s" id="mv-rand-btn" title="${E(L('Gợi ý phim ngẫu nhiên', 'Random pick'))}">🎲 ${E(L('Xem gì?', 'Pick one'))}</button>
             <button type="button" class="btn p" id="mv-add-btn">+ ${E(L('Thêm phim', 'Add movie'))}</button>
           </div>
@@ -1771,7 +1928,7 @@
       ` : ''}
 
       ${shown.length ? `
-        <div class="bk-grid">
+        <div class="bk-grid layout-${currentLayout()}">
           ${shown.map(m => `
             <article class="card bk-card">
               <div class="bk-cover mv-cover">
@@ -1920,6 +2077,14 @@
       el.querySelectorAll('[data-libtab]').forEach(btn => {
         btn.onclick = () => { bk().activeTab = btn.dataset.libtab; A.save(); A.render(); };
       });
+      el.querySelectorAll('[data-bklayout]').forEach(btn => {
+        btn.onclick = e => {
+          e.stopPropagation();
+          prefs().libLayout = btn.dataset.bklayout;
+          A.save();
+          A.render();
+        };
+      });
       const tab = bk().activeTab || 'books';
 
       if (tab === 'books') {
@@ -1927,19 +2092,44 @@
         hydrateCovers(el);
         const fileInp = el.querySelector('#bk-file-inp');
         const relinkInp = el.querySelector('#bk-relink-inp');
+        const coverInp = el.querySelector('#bk-cover-inp');
         let relinkTarget = '';
+        let coverTarget = '';
         const addBtn = el.querySelector('#bk-add-btn');
         if (addBtn) addBtn.onclick = () => fileInp.click();
         if (fileInp) fileInp.onchange = () => { if (fileInp.files[0]) addPdfFile(fileInp.files[0]); fileInp.value = ''; };
         if (relinkInp) relinkInp.onchange = () => { if (relinkInp.files[0] && relinkTarget) addPdfFile(relinkInp.files[0], relinkTarget); relinkInp.value = ''; relinkTarget = ''; };
+        if (coverInp) coverInp.onchange = () => { if (coverInp.files[0] && coverTarget) setBookCoverFromFile(coverTarget, coverInp.files[0]); coverInp.value = ''; coverTarget = ''; };
 
-        el.ondragover = e => { e.preventDefault(); const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.add('drag'); };
-        el.ondragleave = e => { if (!el.contains(e.relatedTarget)) { const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.remove('drag'); } };
+        el.ondragover = e => {
+          e.preventDefault();
+          const coverDrop = e.target.closest && e.target.closest('[data-coverdrop], #bk-ed-cover-drop');
+          el.querySelectorAll('.bk-cover.drag, .bk-edit-cover-box.drag').forEach(x => { if (x !== coverDrop) x.classList.remove('drag'); });
+          if (coverDrop) {
+            coverDrop.classList.add('drag');
+          } else {
+            const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.add('drag');
+          }
+        };
+        el.ondragleave = e => {
+          if (!el.contains(e.relatedTarget)) {
+            const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.remove('drag');
+            el.querySelectorAll('.bk-cover.drag, .bk-edit-cover-box.drag').forEach(x => x.classList.remove('drag'));
+          }
+        };
         el.ondrop = e => {
           e.preventDefault();
           const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.remove('drag');
+          el.querySelectorAll('.bk-cover.drag, .bk-edit-cover-box.drag').forEach(x => x.classList.remove('drag'));
           const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-          if (f) addPdfFile(f);
+          if (!f) return;
+          const coverDrop = e.target.closest && e.target.closest('[data-coverdrop], #bk-ed-cover-drop');
+          const targetId = coverDrop ? (coverDrop.dataset.coverdrop || coverDrop.dataset.coverpick) : '';
+          if (targetId && (/^image\//i.test(f.type) || /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(f.name))) {
+            setBookCoverFromFile(targetId, f);
+            return;
+          }
+          addPdfFile(f);
         };
         const qInp = el.querySelector('#bk-q');
         let qt = null;
@@ -1949,16 +2139,36 @@
         el.querySelectorAll('[data-bkst]').forEach(btn => btn.onclick = () => { libFilter.status = btn.dataset.bkst; A.render(); });
 
         if (editBook) {
-          el.querySelector('#bk-edit-cancel').onclick = () => { editingBookId = ''; A.render(); };
+          const cancelEdit = () => { editingBookId = ''; A.render(); };
+          el.querySelector('#bk-edit-cancel').onclick = cancelEdit;
+          const cancel2 = el.querySelector('#bk-edit-cancel-2');
+          if (cancel2) cancel2.onclick = cancelEdit;
           el.querySelector('#bk-ed-save').onclick = () => {
             editBook.title = el.querySelector('#bk-ed-title').value.trim() || editBook.title;
             editBook.author = el.querySelector('#bk-ed-author').value.trim();
             editBook.status = el.querySelector('#bk-ed-status').value;
+            const urlInp = el.querySelector('#bk-ed-cover-url');
+            if (urlInp) {
+              const newUrl = urlInp.value.trim();
+              if (newUrl !== (editBook.coverUrl || '')) {
+                if (newUrl && /^https?:\/\//i.test(newUrl)) {
+                  editBook.coverUrl = newUrl;
+                  editBook.customCover = true;
+                } else if (!newUrl && editBook.coverUrl) {
+                  editBook.coverUrl = '';
+                }
+              }
+            }
             editingBookId = '';
             A.save(); A.toast(T('bk_saved')); A.render();
           };
         }
         el.onclick = e => {
+          if (e.target.closest('[data-bklayout]')) return;
+          const cp = e.target.closest('[data-coverpick]');
+          if (cp) { e.stopPropagation(); coverTarget = cp.dataset.coverpick; coverInp.click(); return; }
+          const cr = e.target.closest('[data-coverreset]');
+          if (cr) { e.stopPropagation(); resetBookCover(cr.dataset.coverreset); return; }
           const op = e.target.closest('[data-open]');
           if (op) { openReader(op.dataset.open); return; }
           const rl = e.target.closest('[data-relink]');

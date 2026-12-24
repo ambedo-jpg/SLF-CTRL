@@ -35,7 +35,7 @@ window.A = window.A || { mods: {}, util: {} };
       monthlyExtras: {}, timesheet: {}, goals: [], diary: [], schedule: [], scheduleDone: {}, schedulePrefs: {},
       diaryPrefs: { paper: 'lined', font: 'patrick', fontSize: 16 },
       wardrobe: { items: [], outfits: [], wishlist: [] },
-      books: { items: [], movies: [], music: [], activeTab: 'books', prefs: { theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: '' } },
+      books: { items: [], movies: [], music: [], activeTab: 'books', prefs: { theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: '', libLayout: 'grid' } },
       gym: {
         plan: { 1: 'Push', 2: 'Pull', 3: 'Nghỉ', 4: 'Legs', 5: 'Upper', 6: 'Cardio', 0: 'Nghỉ' },
         logs: {}, body: [], goal: 3,
@@ -85,7 +85,7 @@ window.A = window.A || { mods: {}, util: {} };
     if (!Array.isArray(m.books.movies)) m.books.movies = [];
     if (!Array.isArray(m.books.music)) m.books.music = [];
     if (!m.books.activeTab) m.books.activeTab = 'books';
-    m.books.prefs = Object.assign({ theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: '' }, (raw && raw.books && raw.books.prefs) || {});
+    m.books.prefs = Object.assign({ theme: 'sepia', viewMode: 'spread', scale: 1, fit: 'page', sidebarOpen: true, sidebarTab: 'toc', bgMusicId: '', libLayout: 'grid' }, (raw && raw.books && raw.books.prefs) || {});
     m.appVersion = APP_VERSION;
     delete m.cloudSync; delete m.migrationHistory;
     return m;
