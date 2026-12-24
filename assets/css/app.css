@@ -1858,6 +1858,29 @@ body.bkr-lock { overflow: hidden; }
   position: relative;
   border-radius: 4px;
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.14);
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+.bkr-book.is-zooming {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bkr-book.enter-next {
+  animation: bkr-enter-next 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bkr-book.enter-prev {
+  animation: bkr-enter-prev 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes bkr-enter-next {
+  from { opacity: 0.32; transform: translate3d(26px, 0, 0) scale(0.992); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes bkr-enter-prev {
+  from { opacity: 0.32; transform: translate3d(-26px, 0, 0) scale(0.992); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bkr-book.enter-next, .bkr-book.enter-prev { animation: none; }
+  .bkr-book.is-zooming { transition: none; }
 }
 .bkr-book.is-spread::after {
   content: '';

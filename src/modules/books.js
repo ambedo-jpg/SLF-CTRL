@@ -254,9 +254,26 @@
     searchOpen: false, searchQuery: '', searchResults: [], searchIdx: -1,
     notesFilter: 'all', focus: false, scrollObserver: null,
     selPopover: null, activeHlPopover: null, metaPop: null, musicPop: null, resizeTimer: null,
+    zoomTimer: null, prefetchTimer: null, renderedScale: 0, navDir: 0,
+    activeTasks: new Set(), canvasCache: new Map(),
     sbEditId: '', sbAddingBm: false, sbAddingNote: false,
     renderToken: 0, pageWrapMap: new Map()
   };
+
+  function cancelRenderTasks() {
+    R.activeTasks.forEach(t => { try { t.cancel(); } catch (e) {} });
+    R.activeTasks.clear();
+  }
+  function cacheKey(pageNum, scale) { return `${pageNum}@${Math.round(scale * 100)}`; }
+  function cachePutCanvas(key, entry) {
+    if (R.canvasCache.has(key)) R.canvasCache.delete(key);
+    R.canvasCache.set(key, entry);
+    // Keep up to 8 pre-rendered pages in memory so prev/next flips are instant
+    while (R.canvasCache.size > 8) {
+      const oldest = R.canvasCache.keys().next().value;
+      R.canvasCache.delete(oldest);
+    }
+  }
 
   function getBook(id) { return bk().items.find(b => b.id === id) || null; }
 
@@ -662,6 +679,11 @@
     if (R.musicPop) { R.musicPop.remove(); R.musicPop = null; }
     R.open = false;
     R.renderToken++;
+    clearTimeout(R.zoomTimer);
+    clearTimeout(R.prefetchTimer);
+    clearTimeout(R.resizeTimer);
+    cancelRenderTasks();
+    if (scrollSaveTimer) { clearTimeout(scrollSaveTimer); scrollSaveTimer = null; A.save(); }
     if (R.scrollObserver) { R.scrollObserver.disconnect(); R.scrollObserver = null; }
     document.removeEventListener('keydown', onReaderKey);
     document.removeEventListener('mouseup', onSelectionEnd);
@@ -673,7 +695,10 @@
     document.body.classList.remove('bkr-lock');
     if (R.pdf) { try { R.pdf.destroy(); } catch (e) {} R.pdf = null; }
     R.book = null;
+    R.renderedScale = 0;
+    R.navDir = 0;
     R.pageWrapMap.clear();
+    R.canvasCache.clear();
     A.render();
   }
 
@@ -815,6 +840,17 @@
       }
     };
 
+    // Smooth Ctrl/Cmd + wheel pinch zoom on the reader stage
+    const stageWrap = ov.querySelector('#bkr-stage-wrap');
+    if (stageWrap) {
+      stageWrap.addEventListener('wheel', e => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        adjustZoom(delta);
+      }, { passive: false });
+    }
+
     updateBookmarkBtn();
   }
 
@@ -892,9 +928,9 @@
     if (p.viewMode === 'spread') {
       const pair = getSpreadPages(b.currentPage, b.numPages);
       const target = dir > 0 ? pair[pair.length - 1] + 1 : pair[0] - 1;
-      goToPage(target);
+      goToPage(target, dir);
     } else {
-      goToPage(b.currentPage + dir);
+      goToPage(b.currentPage + dir, dir);
     }
   }
 
@@ -905,14 +941,17 @@
     return right <= total ? [left, right] : [left];
   }
 
-  function goToPage(pg) {
+  function goToPage(pg, dirHint) {
     const b = R.book;
     if (!b || !R.pdf) return;
     pg = Math.max(1, Math.min(b.numPages, pg));
+    const prev = b.currentPage || 1;
+    R.navDir = dirHint || (pg > prev ? 1 : pg < prev ? -1 : 0);
     b.currentPage = pg;
     b.lastReadAt = Date.now();
     if (pg === b.numPages && b.status !== 'done') b.status = 'done';
-    A.save();
+    // Debounce save so flipping pages never blocks main thread with JSON.stringify + IndexedDB backup
+    scheduleScrollSave();
     syncProgressUI();
     closePopovers();
     if (prefs().viewMode === 'scroll') {
@@ -953,10 +992,28 @@
 
   function adjustZoom(delta) {
     const p = prefs();
+    const oldScale = p.fit === 'custom' ? p.scale : 1;
     p.fit = 'custom';
-    p.scale = Math.max(0.5, Math.min(2.6, Math.round((p.scale + delta) * 100) / 100));
-    A.save();
-    renderPages();
+    p.scale = Math.max(0.5, Math.min(2.6, Math.round((oldScale + delta) * 100) / 100));
+    const lbl = R.overlay && R.overlay.querySelector('#bkr-zoom-lbl');
+    if (lbl) lbl.textContent = Math.round(p.scale * 100) + '%';
+
+    // Instant GPU-composited scale preview while user clicks +/- or pinches
+    const bookEl = R.overlay && R.overlay.querySelector('.bkr-book');
+    if (bookEl && R.renderedScale > 0) {
+      const ratio = p.scale / (R._zoomBaseScale || p.scale);
+      if (!R._zoomBaseScale) R._zoomBaseScale = oldScale;
+      const liveRatio = p.scale / R._zoomBaseScale;
+      bookEl.classList.add('is-zooming');
+      bookEl.style.transform = `scale(${liveRatio.toFixed(4)})`;
+    }
+
+    scheduleScrollSave();
+    clearTimeout(R.zoomTimer);
+    R.zoomTimer = setTimeout(() => {
+      R._zoomBaseScale = 0;
+      if (R.open) renderPages();
+    }, 180);
   }
 
   async function computeScale(page, countInRow) {
@@ -979,23 +1036,68 @@
     return finalScale;
   }
 
+  function schedulePrefetch(currentPages, scale, token) {
+    clearTimeout(R.prefetchTimer);
+    if (!R.open || !R.pdf || prefs().viewMode === 'scroll') return;
+    R.prefetchTimer = setTimeout(async () => {
+      if (!R.open || token !== R.renderToken || !R.pdf) return;
+      const b = R.book, p = prefs();
+      const targets = [];
+      const last = currentPages[currentPages.length - 1];
+      const first = currentPages[0];
+      if (last < b.numPages) {
+        targets.push(...(p.viewMode === 'spread' ? getSpreadPages(last + 1, b.numPages) : [last + 1]));
+      }
+      if (first > 1) {
+        targets.push(...(p.viewMode === 'spread' ? getSpreadPages(first - 1, b.numPages) : [first - 1]));
+      }
+      for (const pgNum of targets) {
+        if (!R.open || token !== R.renderToken || !R.pdf) return;
+        const key = cacheKey(pgNum, scale);
+        if (R.canvasCache.has(key)) continue;
+        try {
+          const page = await R.pdf.getPage(pgNum);
+          if (!R.open || token !== R.renderToken) return;
+          const vp = page.getViewport({ scale });
+          const dpr = scale > 1.8 ? 1.5 : Math.min(window.devicePixelRatio || 1, 2);
+          const off = document.createElement('canvas');
+          off.width = Math.round(vp.width * dpr);
+          off.height = Math.round(vp.height * dpr);
+          const ctx = off.getContext('2d');
+          ctx.scale(dpr, dpr);
+          const task = page.render({ canvasContext: ctx, viewport: vp });
+          R.activeTasks.add(task);
+          try { await task.promise; } finally { R.activeTasks.delete(task); }
+          if (!R.open || token !== R.renderToken) return;
+          cachePutCanvas(key, { canvas: off, w: Math.round(vp.width), h: Math.round(vp.height), scale });
+        } catch (e) {}
+      }
+    }, 260);
+  }
+
   async function renderPages() {
     if (!R.open || !R.pdf || !R.overlay) return;
     const token = ++R.renderToken;
+    cancelRenderTasks();
+    clearTimeout(R.prefetchTimer);
+    clearTimeout(R.zoomTimer);
+    R._zoomBaseScale = 0;
+
     const stage = R.overlay.querySelector('#bkr-stage');
     const stageWrap = R.overlay.querySelector('#bkr-stage-wrap');
     const p = prefs(), b = R.book;
     if (R.scrollObserver) { R.scrollObserver.disconnect(); R.scrollObserver = null; }
     R.pageWrapMap.clear();
-    stage.innerHTML = '';
     stage.className = `bkr-stage mode-${p.viewMode}`;
     stageWrap.classList.toggle('is-scroll', p.viewMode === 'scroll');
     R.overlay.classList.toggle('mode-scroll', p.viewMode === 'scroll');
 
     if (p.viewMode === 'scroll') {
+      stage.innerHTML = '';
       const p1 = await R.pdf.getPage(1);
       if (token !== R.renderToken) return;
       const scale = await computeScale(p1, 1);
+      R.renderedScale = scale;
       const vp1 = p1.getViewport({ scale });
       for (let i = 1; i <= b.numPages; i++) {
         const holder = document.createElement('div');
@@ -1033,11 +1135,20 @@
     const firstPage = await R.pdf.getPage(pages[0]);
     if (token !== R.renderToken) return;
     const scale = await computeScale(firstPage, pages.length);
+    R.renderedScale = scale;
+
+    const navDir = R.navDir;
+    R.navDir = 0;
 
     const bookEl = document.createElement('div');
-    bookEl.className = 'bkr-book' + (pages.length === 2 ? ' is-spread' : '');
+    bookEl.className = 'bkr-book'
+      + (pages.length === 2 ? ' is-spread' : '')
+      + (navDir > 0 ? ' enter-next' : navDir < 0 ? ' enter-prev' : '');
+
+    stage.innerHTML = '';
     stage.appendChild(bookEl);
 
+    const renders = [];
     for (let i = 0; i < pages.length; i++) {
       const pgNum = pages[i];
       const holder = document.createElement('div');
@@ -1045,28 +1156,35 @@
       holder.dataset.page = String(pgNum);
       bookEl.appendChild(holder);
       R.pageWrapMap.set(pgNum, holder);
-      renderSinglePage(pgNum, holder, scale, token);
+      renders.push(renderSinglePage(pgNum, holder, scale, token));
     }
     syncProgressUI();
+    Promise.all(renders).then(() => {
+      if (token === R.renderToken) schedulePrefetch(pages, scale, token);
+    });
   }
 
   async function renderSinglePage(pageNum, holder, scale, token) {
     try {
+      const key = cacheKey(pageNum, scale);
+      const cached = R.canvasCache.get(key);
       const page = await R.pdf.getPage(pageNum);
       if (token !== R.renderToken) return;
       const vp = page.getViewport({ scale });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      holder.style.width = Math.round(vp.width) + 'px';
-      holder.style.height = Math.round(vp.height) + 'px';
+      const dpr = scale > 1.8 ? 1.5 : Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(vp.width);
+      const h = Math.round(vp.height);
+      holder.style.width = w + 'px';
+      holder.style.height = h + 'px';
       holder.style.setProperty('--scale-factor', String(vp.scale));
       holder.innerHTML = '';
 
       const canvas = document.createElement('canvas');
       canvas.className = 'bkr-canvas';
-      canvas.width = Math.round(vp.width * dpr);
-      canvas.height = Math.round(vp.height * dpr);
-      canvas.style.width = Math.round(vp.width) + 'px';
-      canvas.style.height = Math.round(vp.height) + 'px';
+      canvas.width = cached ? cached.canvas.width : Math.round(vp.width * dpr);
+      canvas.height = cached ? cached.canvas.height : Math.round(vp.height * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
       holder.appendChild(canvas);
 
       const hlLayer = document.createElement('div');
@@ -1083,8 +1201,26 @@
       holder.appendChild(badge);
 
       const ctx = canvas.getContext('2d');
-      ctx.scale(dpr, dpr);
-      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      if (cached) {
+        // Instant 0ms blit from pre-rendered cache!
+        ctx.drawImage(cached.canvas, 0, 0);
+      } else {
+        ctx.scale(dpr, dpr);
+        const task = page.render({ canvasContext: ctx, viewport: vp });
+        R.activeTasks.add(task);
+        try {
+          await task.promise;
+        } finally {
+          R.activeTasks.delete(task);
+        }
+        if (token !== R.renderToken) return;
+        // Cache a lightweight copy for instant back/forward navigation
+        const snap = document.createElement('canvas');
+        snap.width = canvas.width;
+        snap.height = canvas.height;
+        snap.getContext('2d').drawImage(canvas, 0, 0);
+        cachePutCanvas(key, { canvas: snap, w, h, scale });
+      }
       if (token !== R.renderToken) return;
 
       renderPageHighlights(pageNum, hlLayer);
