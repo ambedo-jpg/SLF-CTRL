@@ -22,7 +22,7 @@
       dry_paper_grid: 'Ô ly', dry_paper_dot: 'Chấm bi', dry_paper_vintage: 'Giấy cổ',
       dry_font_default: 'Mặc định', dry_font_patrick: 'Viết tay gọn', dry_font_dancing: 'Viết tay mềm',
       dry_font_lora: 'Sách cổ điển', dry_font_mono: 'Máy đánh chữ', dry_font_custom: 'Chữ của tôi',
-      dry_upload_font: 'Nạp font riêng (.ttf/.woff2)', dry_font_loaded: 'Đã nạp font viết tay riêng',
+      dry_upload_font: 'Nạp font riêng (.ttf/.woff2)', dry_upload_font_short: '↑ Tải font', dry_font_loaded: 'Đã nạp font viết tay riêng',
       dry_font_err: 'File font không hợp lệ', dry_font_removed: 'Đã gỡ font riêng',
       dry_moods: ['Bình yên', 'Vui', 'Hào hứng', 'Suy tư', 'Biết ơn', 'Mệt', 'Buồn', 'Xúc động'],
       dry_prompts: ['Hôm nay có khoảnh khắc nhỏ nào làm bạn thấy dễ chịu?']
@@ -48,7 +48,7 @@
       dry_paper_grid: 'Grid', dry_paper_dot: 'Dot grid', dry_paper_vintage: 'Vintage',
       dry_font_default: 'Default', dry_font_patrick: 'Handwriting (neat)', dry_font_dancing: 'Handwriting (script)',
       dry_font_lora: 'Classic serif', dry_font_mono: 'Typewriter', dry_font_custom: 'My handwriting',
-      dry_upload_font: 'Load custom font (.ttf/.woff2)', dry_font_loaded: 'Custom handwriting font loaded',
+      dry_upload_font: 'Load custom font (.ttf/.woff2)', dry_upload_font_short: '↑ Upload font', dry_font_loaded: 'Custom handwriting font loaded',
       dry_font_err: 'Invalid font file', dry_font_removed: 'Custom font removed',
       dry_moods: ['Calm', 'Happy', 'Excited', 'Thoughtful', 'Grateful', 'Tired', 'Sad', 'Moved'],
       dry_prompts: ['What small moment today brought you comfort or peace?']
@@ -247,8 +247,8 @@
             <select data-chg="dfont" style="height:30px;font-size:12px" aria-label="${E(T('dry_style_lbl'))}">
               ${FONTS.filter(f => f !== 'custom' || customFontLoaded).map(f => `<option value="${f}" ${activeFont === f ? 'selected' : ''}>${E(f === 'custom' && customFontName ? `${T('dry_font_custom')} (${customFontName})` : T('dry_font_' + f))}</option>`).join('')}
             </select>
-            <label class="btn s" style="cursor:pointer" title="${E(T('dry_upload_font'))}">
-              <span>${E(T('dry_upload_font'))}</span>
+            <label class="btn s" style="cursor:pointer" title="${E(T('dry_upload_font'))}" aria-label="${E(T('dry_upload_font'))}">
+              <span>${E(T('dry_upload_font_short'))}</span>
               <input type="file" accept=".ttf,.otf,.woff,.woff2" data-chg="duploadfont" style="display:none">
             </label>
             ${customFontLoaded ? `<button type="button" class="btn s icon-btn danger" data-act="dremfont" title="${E(T('del'))}" aria-label="${E(T('del'))}">✕</button>` : ''}
@@ -462,6 +462,7 @@
       dfsdown: () => { const p = prefsOf(); p.fontSize = Math.max(13, (Number(p.fontSize) || 16) - 1); },
       duploadfont: el => {
         const f = el.files && el.files[0];
+        el.value = '';
         if (!f) return false;
         f.arrayBuffer().then(buf => saveCustomFont(f.name.replace(/\.[^.]+$/, ''), buf))
           .then(() => {

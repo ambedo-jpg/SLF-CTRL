@@ -223,7 +223,7 @@ window.A = window.A || { mods: {}, util: {} };
       dry_paper_grid: 'Ô ly', dry_paper_dot: 'Chấm bi', dry_paper_vintage: 'Giấy cổ',
       dry_font_default: 'Mặc định', dry_font_patrick: 'Viết tay gọn', dry_font_dancing: 'Viết tay mềm',
       dry_font_lora: 'Sách cổ điển', dry_font_mono: 'Máy đánh chữ', dry_font_custom: 'Chữ của tôi',
-      dry_upload_font: 'Nạp font riêng (.ttf/.woff2)', dry_font_loaded: 'Đã nạp font viết tay riêng',
+      dry_upload_font: 'Nạp font riêng (.ttf/.woff2)', dry_upload_font_short: '↑ Tải font', dry_font_loaded: 'Đã nạp font viết tay riêng',
       dry_font_err: 'File font không hợp lệ', dry_font_removed: 'Đã gỡ font riêng',
       dry_moods: ['Bình yên', 'Vui', 'Hào hứng', 'Suy tư', 'Biết ơn', 'Mệt', 'Buồn', 'Xúc động'],
       dry_prompts: [
@@ -495,7 +495,7 @@ window.A = window.A || { mods: {}, util: {} };
       dry_paper_grid: 'Grid', dry_paper_dot: 'Dot grid', dry_paper_vintage: 'Vintage',
       dry_font_default: 'Default', dry_font_patrick: 'Handwriting (neat)', dry_font_dancing: 'Handwriting (script)',
       dry_font_lora: 'Classic serif', dry_font_mono: 'Typewriter', dry_font_custom: 'My handwriting',
-      dry_upload_font: 'Load custom font (.ttf/.woff2)', dry_font_loaded: 'Custom handwriting font loaded',
+      dry_upload_font: 'Load custom font (.ttf/.woff2)', dry_upload_font_short: '↑ Upload font', dry_font_loaded: 'Custom handwriting font loaded',
       dry_font_err: 'Invalid font file', dry_font_removed: 'Custom font removed',
       dry_moods: ['Calm', 'Happy', 'Excited', 'Thoughtful', 'Grateful', 'Tired', 'Sad', 'Moved'],
       dry_prompts: [
