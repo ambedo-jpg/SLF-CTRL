@@ -627,9 +627,11 @@
       }).join('');
 
       return `<div class="gc-tg ${dates.length === 1 ? 'is-day' : ''}">
-        ${head}
-        ${allDayRow}
         <div class="gc-tg-scroll" id="gc-tg-scroll">
+          <div class="gc-tg-sticky">
+            ${head}
+            ${allDayRow}
+          </div>
           <div class="gc-tg-body" style="${colStyle}">
             ${gutter}
             ${cols}

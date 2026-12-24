@@ -1019,7 +1019,14 @@ html.glass.dark .day {
 
 /* Time Grid (Week / Day) */
 .gc-tg { display: flex; flex-direction: column; }
-.gc-tg-head { display: grid; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); }
+.gc-tg-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--panel);
+  min-width: 100%;
+}
+.gc-tg-head { display: grid; border-bottom: 1px solid var(--line); background: var(--panel); }
 .gc-gutter-head { display: flex; align-items: flex-end; justify-content: center; padding: 6px 2px; font-size: 10px; font-weight: 700; }
 .gc-day-head {
   border: 0; background: none; padding: 8px 4px; cursor: pointer;
@@ -1221,9 +1228,8 @@ html.glass.dark .day {
   .gc-ag-time { width: auto; }
 }
 @media (max-width: 600px) {
-  .gc-tg-body, .gc-tg-head, .gc-allday-row { min-width: 560px; }
-  .gc-tg.is-day .gc-tg-body, .gc-tg.is-day .gc-tg-head, .gc-tg.is-day .gc-allday-row { min-width: 0; }
-  .gc-tg-head, .gc-allday-row { overflow-x: auto; }
+  .gc-tg-body, .gc-tg-sticky { min-width: 560px; }
+  .gc-tg.is-day .gc-tg-body, .gc-tg.is-day .gc-tg-sticky { min-width: 0; }
   .gc-title { font-size: 14px; }
   .gc-search-wrap input { width: 130px; }
   .gc-m-cell { min-height: 62px; padding: 2px 3px; }
@@ -1678,9 +1684,20 @@ html.glass .mus-card {
 .bk-prog .bar { height: 5px; }
 .bk-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   margin-top: auto;
   padding-top: 6px;
+}
+.bk-actions .grow {
+  min-width: 0;
+}
+.bk-grid.layout-grid .bk-actions .grow {
+  flex: 1 1 100%;
+}
+.bk-grid.layout-grid .bk-actions .icon-btn {
+  flex: 1 1 0;
+  min-width: 28px;
 }
 
 /* Reader Fullscreen Overlay */
