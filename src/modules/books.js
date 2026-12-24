@@ -359,13 +359,59 @@
     A.render();
   }
 
-  async function addPdfFile(file, relinkBookId) {
-    if (!file || (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf')) {
-      return A.toast(T('bk_invalid_pdf'));
+  function normBookKey(s) {
+    return String(s || '')
+      .replace(/\.pdf$/i, '')
+      .replace(/\s*\(cleaned\)|\s*\(bản sách giấy\)/gi, '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function splitTitleAuthorFromFile(fileName) {
+    const base = String(fileName || '').replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim();
+    const parts = base.split(/\s+-\s+/);
+    if (parts.length >= 2) {
+      return { title: parts.slice(0, -1).join(' - ').trim(), author: parts[parts.length - 1].trim() };
     }
-    A.toast(T('bk_loading_pdfjs'));
+    return { title: base, author: '' };
+  }
+
+  function findMatchingBook(fileName) {
+    const parsed = splitTitleAuthorFromFile(fileName);
+    const fTitleKey = normBookKey(parsed.title);
+    const fFullKey = normBookKey(fileName);
+    if (!fTitleKey) return null;
+    const items = bk().items;
+    // Exact title/filename match first
+    for (const b of items) {
+      const bt = normBookKey(b.title);
+      const bf = normBookKey(b.fileName);
+      if (bt && bt === fTitleKey) return b;
+      if (bf && (bf === fFullKey || bf === fTitleKey)) return b;
+    }
+    // Prefix match (e.g. "Bố Già" <-> "Bố Già Mario Puzo")
+    if (fTitleKey.length >= 5) {
+      for (const b of items) {
+        const bt = normBookKey(b.title);
+        if (!bt || bt.length < 5) continue;
+        if (bt.startsWith(fTitleKey + ' ') || fTitleKey.startsWith(bt + ' ')) return b;
+      }
+    }
+    return null;
+  }
+
+  async function addPdfFile(file, relinkBookId, quiet) {
+    if (!file || (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf')) {
+      if (!quiet) A.toast(T('bk_invalid_pdf'));
+      return { status: 'error' };
+    }
+    if (!quiet) A.toast(T('bk_loading_pdfjs'));
     let buf;
-    try { buf = await file.arrayBuffer(); } catch (e) { return A.toast(T('bk_pdf_err')); }
+    try { buf = await file.arrayBuffer(); } catch (e) { if (!quiet) A.toast(T('bk_pdf_err')); return { status: 'error' }; }
 
     let numPages = 0, pdf = null;
     try {
@@ -373,41 +419,81 @@
       pdf = await lib.getDocument({ data: buf.slice(0) }).promise;
       numPages = pdf.numPages;
     } catch (e) {
-      return A.toast(T('bk_pdf_err'));
+      if (!quiet) A.toast(T('bk_pdf_err'));
+      return { status: 'error' };
     }
+
+    const parsed = splitTitleAuthorFromFile(file.name);
 
     if (relinkBookId) {
       const b = getBook(relinkBookId);
-      if (!b) return;
+      if (!b) { try { pdf.destroy(); } catch (e) {} return { status: 'error' }; }
       await idbPut(IDB_FILES, b.id, buf);
       localFileExists.set(b.id, true);
-      if (!b.numPages) b.numPages = numPages;
+      b.numPages = numPages;
+      if (!b.currentPage || b.currentPage < 1) b.currentPage = 1;
+      if (b.currentPage > numPages) b.currentPage = numPages;
       b.fileName = file.name;
       b.fileSize = file.size;
+      if (!b.author && parsed.author) b.author = parsed.author;
       if (!b.customCover) await generateCover(pdf, b.id);
-      A.save();
-      A.toast(T('bk_relinked'));
-      A.render();
-      return;
+      try { pdf.destroy(); } catch (e) {}
+      if (!quiet) { A.save(); A.toast(T('bk_relinked')); A.render(); }
+      return { status: 'relinked', title: b.title };
     }
 
-    const cleanTitle = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+    const cleanTitle = parsed.title || file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
     const id = uid('bk');
     const ok = await idbPut(IDB_FILES, id, buf);
-    if (!ok) return A.toast(T('bk_pdf_err'));
+    if (!ok) { try { pdf.destroy(); } catch (e) {} if (!quiet) A.toast(T('bk_pdf_err')); return { status: 'error' }; }
     localFileExists.set(id, true);
     await generateCover(pdf, id);
+    try { pdf.destroy(); } catch (e) {}
 
     bk().items.unshift({
-      id, title: cleanTitle, author: '', status: 'reading',
+      id, title: cleanTitle, author: parsed.author || '', status: 'want',
       fileName: file.name, fileSize: file.size,
       numPages, currentPage: 1,
       addedAt: Date.now(), lastReadAt: Date.now(),
       bookmarks: [], notes: [], highlights: []
     });
+    if (!quiet) { A.save(); A.toast(T('bk_added', cleanTitle)); A.render(); }
+    return { status: 'added', title: cleanTitle };
+  }
+
+  async function addPdfFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => f && (/\.pdf$/i.test(f.name) || f.type === 'application/pdf'));
+    if (!files.length) return A.toast(T('bk_invalid_pdf'));
+
+    if (files.length === 1) {
+      const f = files[0];
+      const match = findMatchingBook(f.name);
+      if (match) {
+        const res = await addPdfFile(f, match.id, true);
+        A.save(); A.render();
+        if (res.status === 'relinked') A.toast(L(`Đã cập nhật "${match.title}" (giữ nguyên note/highlight)`, `Updated "${match.title}" (kept notes/highlights)`));
+        else A.toast(T('bk_pdf_err'));
+        return;
+      }
+      return addPdfFile(f);
+    }
+
+    let added = 0, updated = 0, failed = 0;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      A.toast(L(`Đang xử lý ${i + 1}/${files.length}: ${f.name}`, `Processing ${i + 1}/${files.length}: ${f.name}`));
+      const match = findMatchingBook(f.name);
+      const res = await addPdfFile(f, match ? match.id : '', true);
+      if (res.status === 'added') added++;
+      else if (res.status === 'relinked') updated++;
+      else failed++;
+    }
     A.save();
-    A.toast(T('bk_added', cleanTitle));
     A.render();
+    A.toast(L(
+      `Xong! Đã thêm ${added}, cập nhật ${updated}${failed ? `, lỗi ${failed}` : ''} cuốn.`,
+      `Done! Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ''}.`
+    ));
   }
 
   // ---- Export Notes & Highlights to Markdown ----
@@ -1723,7 +1809,7 @@
     const editBook = editingBookId ? getBook(editingBookId) : null;
 
     return `
-      <input type="file" id="bk-file-inp" accept=".pdf,application/pdf" hidden>
+      <input type="file" id="bk-file-inp" accept=".pdf,application/pdf" multiple hidden>
       <input type="file" id="bk-relink-inp" accept=".pdf,application/pdf" hidden>
       <input type="file" id="bk-cover-inp" accept="image/*" hidden>
 
@@ -2097,7 +2183,7 @@
         let coverTarget = '';
         const addBtn = el.querySelector('#bk-add-btn');
         if (addBtn) addBtn.onclick = () => fileInp.click();
-        if (fileInp) fileInp.onchange = () => { if (fileInp.files[0]) addPdfFile(fileInp.files[0]); fileInp.value = ''; };
+        if (fileInp) fileInp.onchange = () => { if (fileInp.files && fileInp.files.length) addPdfFiles(fileInp.files); fileInp.value = ''; };
         if (relinkInp) relinkInp.onchange = () => { if (relinkInp.files[0] && relinkTarget) addPdfFile(relinkInp.files[0], relinkTarget); relinkInp.value = ''; relinkTarget = ''; };
         if (coverInp) coverInp.onchange = () => { if (coverInp.files[0] && coverTarget) setBookCoverFromFile(coverTarget, coverInp.files[0]); coverInp.value = ''; coverTarget = ''; };
 
@@ -2121,15 +2207,15 @@
           e.preventDefault();
           const dz = el.querySelector('#bk-drop'); if (dz) dz.classList.remove('drag');
           el.querySelectorAll('.bk-cover.drag, .bk-edit-cover-box.drag').forEach(x => x.classList.remove('drag'));
-          const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-          if (!f) return;
+          const files = e.dataTransfer && e.dataTransfer.files;
+          if (!files || !files.length) return;
           const coverDrop = e.target.closest && e.target.closest('[data-coverdrop], #bk-ed-cover-drop');
           const targetId = coverDrop ? (coverDrop.dataset.coverdrop || coverDrop.dataset.coverpick) : '';
-          if (targetId && (/^image\//i.test(f.type) || /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(f.name))) {
-            setBookCoverFromFile(targetId, f);
+          if (targetId && files.length === 1 && (/^image\//i.test(files[0].type) || /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(files[0].name))) {
+            setBookCoverFromFile(targetId, files[0]);
             return;
           }
-          addPdfFile(f);
+          addPdfFiles(files);
         };
         const qInp = el.querySelector('#bk-q');
         let qt = null;
