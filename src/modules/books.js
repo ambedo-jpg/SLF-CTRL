@@ -644,6 +644,8 @@
 
     mountReaderShell();
     document.addEventListener('keydown', onReaderKey);
+    document.addEventListener('keyup', onReaderKeyUp);
+    window.addEventListener('blur', detachWheelZoom);
     document.addEventListener('mouseup', onSelectionEnd);
     document.addEventListener('mousedown', onDocMouseDown);
     window.addEventListener('resize', onReaderResize);
@@ -686,6 +688,9 @@
     if (scrollSaveTimer) { clearTimeout(scrollSaveTimer); scrollSaveTimer = null; A.save(); }
     if (R.scrollObserver) { R.scrollObserver.disconnect(); R.scrollObserver = null; }
     document.removeEventListener('keydown', onReaderKey);
+    document.removeEventListener('keyup', onReaderKeyUp);
+    window.removeEventListener('blur', detachWheelZoom);
+    detachWheelZoom();
     document.removeEventListener('mouseup', onSelectionEnd);
     document.removeEventListener('mousedown', onDocMouseDown);
     window.removeEventListener('resize', onReaderResize);
@@ -840,17 +845,7 @@
       }
     };
 
-    // Smooth Ctrl/Cmd + wheel pinch zoom on the reader stage
-    const stageWrap = ov.querySelector('#bkr-stage-wrap');
-    if (stageWrap) {
-      stageWrap.addEventListener('wheel', e => {
-        if (!e.ctrlKey && !e.metaKey) return;
-        e.preventDefault();
-        const delta = e.deltaY < 0 ? 0.1 : -0.1;
-        adjustZoom(delta);
-      }, { passive: false });
-    }
-
+    // Only attach non-passive wheel listener while Ctrl/Meta is held so normal scrolling stays 60fps on compositor thread
     updateBookmarkBtn();
   }
 
@@ -895,8 +890,31 @@
     R.resizeTimer = setTimeout(() => { if (R.open) renderPages(); }, 180);
   }
 
+  function onWheelZoom(e) {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    adjustZoom(e.deltaY < 0 ? 0.1 : -0.1);
+  }
+  function attachWheelZoom() {
+    if (R._wheelAttached || !R.overlay) return;
+    const sw = R.overlay.querySelector('#bkr-stage-wrap');
+    if (!sw) return;
+    sw.addEventListener('wheel', onWheelZoom, { passive: false });
+    R._wheelAttached = true;
+  }
+  function detachWheelZoom() {
+    if (!R._wheelAttached || !R.overlay) { R._wheelAttached = false; return; }
+    const sw = R.overlay.querySelector('#bkr-stage-wrap');
+    if (sw) sw.removeEventListener('wheel', onWheelZoom);
+    R._wheelAttached = false;
+  }
+  function onReaderKeyUp(e) {
+    if (e.key === 'Control' || e.key === 'Meta') detachWheelZoom();
+  }
+
   function onReaderKey(e) {
     if (!R.open) return;
+    if (e.key === 'Control' || e.key === 'Meta') { attachWheelZoom(); return; }
     const tag = (e.target && e.target.tagName) || '';
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
@@ -2025,7 +2043,7 @@
             return `
               <article class="card bk-card" data-bkcard="${E(b.id)}">
                 <div class="bk-cover" data-open="${E(b.id)}" data-coverdrop="${E(b.id)}">
-                  <img class="bk-cover-img" alt="" hidden>
+                  <img class="bk-cover-img" alt="" loading="lazy" decoding="async" hidden>
                   <div class="bk-cover-ph">
                     <span class="bk-cover-ico">📖</span>
                     <span class="bk-cover-title-ph">${E(b.title)}</span>

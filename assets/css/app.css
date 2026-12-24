@@ -1490,7 +1490,7 @@ button.fin-cat-btn:hover b { color: var(--acc); }
   height: 28px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(15, 23, 42, 0.82);
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -1498,7 +1498,6 @@ button.fin-cat-btn:hover b { color: var(--acc); }
   cursor: pointer;
   opacity: 0;
   transform: translateY(-2px);
-  backdrop-filter: blur(6px);
   transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
   z-index: 2;
 }
@@ -1569,7 +1568,16 @@ button.fin-cat-btn:hover b { color: var(--acc); }
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  content-visibility: auto;
+  contain-intrinsic-size: 220px 380px;
+  contain: layout style paint;
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+html.glass .bk-card,
+html.glass .mus-card {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: color-mix(in srgb, var(--panel) 90%, transparent) !important;
 }
 .bk-card:hover {
   transform: translateY(-2px);
@@ -1621,9 +1629,8 @@ button.fin-cat-btn:hover b { color: var(--acc); }
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.78);
+  background: rgba(15, 23, 42, 0.86);
   color: #fff;
-  backdrop-filter: blur(6px);
 }
 .bk-status-pill.st-reading { background: rgba(194, 65, 12, 0.9); }
 .bk-status-pill.st-done { background: rgba(21, 128, 61, 0.9); }
@@ -1831,6 +1838,8 @@ body.bkr-lock { overflow: hidden; }
   min-width: 0;
   position: relative;
   overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2508,9 +2517,8 @@ body.bkr-lock { overflow: hidden; }
   font-weight: 800;
   padding: 3px 7px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.84);
+  background: rgba(15, 23, 42, 0.9);
   color: #fde047;
-  backdrop-filter: blur(6px);
 }
 .mv-note {
   font-size: 12px;
@@ -2555,13 +2563,12 @@ body.bkr-lock { overflow: hidden; }
   width: 44px;
   height: 44px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.78);
+  background: rgba(15, 23, 42, 0.86);
   color: #fff;
   font-size: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(6px);
   transition: transform 0.15s ease, background 0.15s ease;
 }
 .mus-thumb:hover .mus-play-ico { transform: scale(1.1); background: var(--acc); }
