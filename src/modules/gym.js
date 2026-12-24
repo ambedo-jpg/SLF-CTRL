@@ -243,6 +243,7 @@
           <div class="row" style="margin-bottom:10px">
             <select data-chg="settype">${types.map(t => `<option value="${E(t)}" ${log.type === t ? 'selected' : ''}>${E(t)}</option>`).join('')}</select>
             <button class="btn s" data-act="tpl">${E(T('gym_load_tpl'))}</button>
+            <button class="btn s" data-act="copylast" title="${E(A.lang() === 'en' ? 'Copy exercises & weights from last matching session' : 'Lặp lại bài tập & mức tạ buổi gần nhất cùng loại')}">↺ ${E(A.lang() === 'en' ? 'Repeat last' : 'Lặp buổi gần nhất')}</button>
             <span class="sub">${E(T('gym_rest'))}</span>
             ${[60, 90, 120].map(x => `<button class="btn s" data-act="rest" data-s="${x}">${x}s</button>`).join('')}
             <b id="rest" class="num acc"></b>
@@ -344,9 +345,27 @@
       toggle: () => { const l = lg(); l.done = !l.done; if (l.done) { A.toast(T('gym_toast_done')); A.celebrate(); } },
       settype: el => { lg().type = el.value; },
       tpl: () => { const l = lg(); tplFor(l.type).forEach(n => { if (!l.exercises.some(e => e.name === n)) l.exercises.push({ name: n, sets: [] }); }); },
+      copylast: () => {
+        const l = lg(), d = mod.sel;
+        const prevDate = Object.keys(S().gym.logs).filter(k => k < d && S().gym.logs[k] && S().gym.logs[k].type === l.type && (S().gym.logs[k].exercises || []).length).sort().pop();
+        if (!prevDate) { A.toast(A.lang() === 'en' ? 'No previous session found' : 'Chưa có buổi cũ cùng loại'); return false; }
+        const prev = S().gym.logs[prevDate];
+        l.exercises = (prev.exercises || []).map(e => ({ name: e.name, sets: (e.sets || []).map(x => ({ w: x.w, r: x.r })) }));
+        A.toast(A.lang() === 'en' ? `Copied from ${prevDate}` : `Đã chép từ ${prevDate}`);
+      },
       addex: d => { lg().exercises.push({ name: d.name.trim(), sets: [] }); },
       exdel: el => { lg().exercises.splice(Number(el.dataset.i), 1); },
-      addset: d => { const e = lg().exercises[Number(d.i)]; e.sets.push({ w: Number(d.w), r: Number(d.r) }); },
+      addset: d => {
+        const e = lg().exercises[Number(d.i)];
+        const w = Number(d.w), r = Number(d.r);
+        const prevBest = (prs()[e.name] && prs()[e.name].e) || 0;
+        const curE1 = w * (1 + r / 30);
+        e.sets.push({ w, r });
+        if (prevBest > 0 && curE1 > prevBest) {
+          A.toast(A.lang() === 'en' ? `🏆 New PR on ${e.name}!` : `🏆 Kỷ lục mới: ${e.name}!`);
+          if (A.celebrate) A.celebrate();
+        }
+      },
       undoset: el => { lg().exercises[Number(el.dataset.i)].sets.pop(); },
       note: el => { lg().note = el.value; return 'save'; },
       addbody: d => { const g = S().gym; g.body = g.body.filter(b => b.d !== U.today()); g.body.push({ d: U.today(), kg: Number(d.kg) }); },

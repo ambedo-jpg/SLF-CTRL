@@ -2597,3 +2597,120 @@ body.bkr-lock { overflow: hidden; }
   .bkr-overlay.sb-open .bkr-nav-edge.next { right: 10px; }
   .bkr-title-wrap { display: none; }
 }
+
+/* ===================== Desktop UX polish ===================== */
+/* Slim theme-matched scrollbars (Windows/Chrome/Edge/Firefox) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mute) 35%, transparent) transparent;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--mute) 32%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--acc) 55%, var(--mute));
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* Keyboard shortcut pills & cheat-sheet modal */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--mute);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pal-row { justify-content: space-between; }
+.pal-row-l { display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.pal-row .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-hint { font-size: 11px; color: var(--mute); margin-left: 8px; flex-shrink: 0; }
+.pal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--mute);
+}
+.pal-foot span { display: inline-flex; align-items: center; gap: 4px; }
+
+#kbd-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn 0.14s ease-out;
+}
+.kbd-box {
+  width: min(460px, 94vw);
+  max-height: 80vh;
+  overflow: auto;
+  padding: 18px 20px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.4);
+  animation: palIn 0.16s ease-out;
+  margin: 0;
+}
+.kbd-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.kbd-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  font-size: 13px;
+}
+.kbd-item:last-child { border-bottom: 0; }
+.kbd-keys { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+/* Extra crisp focus-visible for inputs/selects/cards */
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: -1px;
+  border-color: var(--acc);
+}
+.nav:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.card[data-go]:hover .home-whead .sub, .card[data-go]:hover h3 { color: var(--text); }
+
+/* Finance privacy mode */
+.fin-hide-nums .big.num {
+  filter: blur(8px);
+  user-select: none;
+  transition: filter 0.16s ease;
+}
+.fin-hide-nums .big.num:hover { filter: blur(0); }
+
+/* Diary Zen / Focus mode */
+html.dry-zen #side,
+html.dry-zen header.top,
+html.dry-zen #bottom,
+html.dry-zen #fab { display: none !important; }
+html.dry-zen #main { max-width: 760px; padding-top: 28px; }
+

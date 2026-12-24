@@ -31,7 +31,11 @@
     subKey: 'sub_timesheet', keys: 'lương dạy tiết timesheet work salary',
     sel: U.today(),
     render() {
-      const s = S(), ym = s.month, st = stats(ym), r = s.rates;
+      const s = S(), ym = s.month, st = stats(ym), prevSt = stats(U.monthShift(ym, -1)), r = s.rates;
+      const diffPay = st.total - prevSt.total;
+      const diffBadge = prevSt.total > 0
+        ? `<span class="sub num ${diffPay >= 0 ? 'ok' : 'bad'}" style="font-weight:700">${diffPay >= 0 ? '▲ +' : '▼ −'}${U.vnd(Math.abs(diffPay))} ${E(A.lang() === 'en' ? 'vs last mo' : 'vs tháng trước')}</span>`
+        : '';
       const sel = mod.sel || U.today();
       const cur = entryOf(sel);
       const dows = T('dow_short');
@@ -56,11 +60,12 @@
       <div class="grid g3">
         <div class="card"><div class="sub">${E(T('ts_school_lbl'))}</div><div class="big num">${st.school}</div></div>
         <div class="card"><div class="sub">${E(T('ts_club_lbl'))}</div><div class="big num">${st.club}</div></div>
-        <div class="card"><div class="sub">${E(T('ts_est_pay'))}</div><div class="big num acc">${U.vnd(st.total)}</div></div>
+        <div class="card"><div class="sub">${E(T('ts_est_pay'))}</div><div class="big num acc">${U.vnd(st.total)}</div>${diffBadge}</div>
       </div>
 
       <div class="card">
         <div class="cal">${dows.map(h => `<div class="h">${E(h)}</div>`).join('')}${cells}</div>
+        <div class="sub" style="margin-top:8px">${E(A.lang() === 'en' ? 'Tip: Press 0–6 to quick-set periods, ←/→/↑/↓ to move day.' : 'Mẹo: Bấm phím 0–6 để chấm nhanh số tiết, ←/→/↑/↓ để đổi ngày.')}</div>
       </div>
 
       <form data-form="manual" class="card">
@@ -126,7 +131,15 @@
         if (v > 0) S().timesheet[mod.sel] = { n: v, type: cur.type, note: cur.note };
         else delete S().timesheet[mod.sel];
       },
-      clear: () => { delete S().timesheet[mod.sel]; A.toast(T('saved')); },
+      clear: () => {
+        const d = mod.sel;
+        const prev = S().timesheet[d];
+        delete S().timesheet[d];
+        A.toast(A.lang() === 'en' ? 'Entry cleared' : 'Đã xóa chấm công', {
+          label: A.lang() === 'en' ? 'Undo' : 'Hoàn tác',
+          run: () => { if (prev !== undefined) { S().timesheet[d] = prev; A.save(); A.render(); } }
+        });
+      },
       extras: d => {
         S().monthlyExtras[S().month] = { subHours: Number(d.subHours) || 0, taHours: Number(d.taHours) || 0, otherPay: Number(d.otherPay) || 0, note: d.note };
         A.toast(T('saved'));

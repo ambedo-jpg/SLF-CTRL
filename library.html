@@ -88,6 +88,29 @@
     .lib-main { padding: 14px 12px 36px; }
     .lib-brand span { font-size: 14.5px; }
   }
+  /* Theme customizer popover for standalone Library */
+  .lib-theme-pop {
+    position: fixed;
+    top: 56px;
+    right: 16px;
+    width: min(340px, 92vw);
+    max-height: calc(100vh - 76px);
+    overflow: auto;
+    z-index: 60;
+    padding: 16px;
+    box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.35);
+    animation: palIn 0.14s ease-out;
+  }
+  .lib-theme-pop h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); }
+  .lib-theme-pop .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+  .lib-acc-dots { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-bottom: 14px; }
+  .lib-acc-dot {
+    width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(128,128,128,0.25); transition: transform 0.12s ease;
+  }
+  .lib-acc-dot:hover { transform: scale(1.12); }
+  .lib-acc-dot.on { border-color: var(--text); transform: scale(1.08); }
+  .lib-seg { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 </style>
 </head>
 <body>
@@ -100,6 +123,7 @@
     <div class="lib-top-r">
       <button class="btn s icon-btn" id="sync-btn" data-state="off" aria-label="Sync"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><i class="dot"></i></button>
       <button class="btn s" id="lang-btn" title="VI / EN">VI</button>
+      <button class="btn s" id="lib-theme-btn" aria-expanded="false" aria-controls="lib-theme-pop" title="Tuỳ chỉnh giao diện">🎨 <span class="lib-theme-lbl">Giao diện</span></button>
       <button class="btn s icon-btn" id="theme" aria-label="Theme"></button>
     </div>
   </header>
@@ -144,8 +168,80 @@
       if (A.sync) A.sync.refreshBadge();
       const brand = document.querySelector('.lib-brand span');
       if (brand) brand.textContent = A.lang() === 'en' ? 'Library' : 'Thư viện';
+      const thLbl = document.querySelector('.lib-theme-lbl');
+      if (thLbl) thLbl.textContent = A.lang() === 'en' ? 'Theme' : 'Giao diện';
       document.title = (A.lang() === 'en' ? 'Library' : 'Thư viện') + ' · Ambedo';
     };
+    const ACCENTS = ['', '#ea580c', '#2563eb', '#059669', '#7c3aed', '#e11d48', '#d97706', '#0d9488'];
+    function openLibThemePop() {
+      let pop = document.getElementById('lib-theme-pop');
+      const btn = document.getElementById('lib-theme-btn');
+      if (pop) { pop.remove(); if (btn) btn.setAttribute('aria-expanded', 'false'); return; }
+      const en = A.lang() === 'en', L = (v, e) => en ? e : v;
+      const curTheme = A.state.theme || 'light';
+      const curAcc = A.state.accent || '';
+      const uip = Object.assign({ density: 'cozy', font: 'sans', cardStyle: 'glass' }, A.state.uiPrefs || {});
+      pop = document.createElement('div');
+      pop.id = 'lib-theme-pop';
+      pop.className = 'card lib-theme-pop';
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', L('Tuỳ chỉnh giao diện', 'Customize theme'));
+      pop.innerHTML = `
+        <div class="row sp" style="margin-bottom:10px">
+          <b>${L('Giao diện Thư viện', 'Library Theme')}</b>
+          <button type="button" class="btn s icon-btn" id="lib-theme-close" aria-label="${L('Đóng', 'Close')}">✕</button>
+        </div>
+        <h3>${L('Bộ màu', 'Color theme')}</h3>
+        <div class="swatches">
+          ${(A.THEMES || []).map(t => `<button type="button" class="swatch ${curTheme === t.id ? 'on' : ''}" data-lth="${t.id}">
+            <span class="dots">${t.preview.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+            <span>${t.name}</span>
+          </button>`).join('')}
+        </div>
+        <h3>${L('Màu nhấn', 'Accent color')}</h3>
+        <div class="lib-acc-dots">
+          ${ACCENTS.map(c => `<button type="button" class="lib-acc-dot ${curAcc === c ? 'on' : ''}" data-lacc="${c}" title="${c || L('Mặc định', 'Default')}" style="background:${c || 'conic-gradient(#ea580c,#eab308,#22c55e,#3b82f6,#a855f7,#ea580c)'}"></button>`).join('')}
+          <input type="color" id="lib-acc-pick" value="${/^#[0-9a-f]{6}$/i.test(curAcc) ? curAcc : '#ea580c'}" title="${L('Màu tự chọn', 'Custom color')}" style="width:32px;height:28px;padding:1px;border-radius:6px">
+        </div>
+        <h3>${L('Phông chữ', 'Typography')}</h3>
+        <div class="lib-seg">
+          ${[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']].map(([id, lbl]) =>
+            `<button type="button" class="btn s ${uip.font === id ? 'on' : ''}" data-lfont="${id}">${lbl}</button>`
+          ).join('')}
+        </div>
+        <h3>${L('Mật độ hiển thị', 'Density')}</h3>
+        <div class="lib-seg" style="margin-bottom:4px">
+          ${[['compact', L('Gọn', 'Compact')], ['cozy', L('Vừa', 'Cozy')], ['spacious', L('Thoáng', 'Spacious')]].map(([id, lbl]) =>
+            `<button type="button" class="btn s ${uip.density === id ? 'on' : ''}" data-ldens="${id}">${lbl}</button>`
+          ).join('')}
+        </div>
+        <div class="sub" style="margin-top:8px">${L('Tự động đồng bộ giao diện với web chính Ambedo.', 'Synced automatically with main Ambedo.')}</div>
+      `;
+      document.body.appendChild(pop);
+      if (btn) btn.setAttribute('aria-expanded', 'true');
+      const refresh = () => { A.save(); A.applyTheme(); const open = document.getElementById('lib-theme-pop'); if (open) { open.remove(); openLibThemePop(); } };
+      pop.onclick = ev => {
+        if (ev.target.closest('#lib-theme-close')) { pop.remove(); if (btn) btn.setAttribute('aria-expanded', 'false'); return; }
+        const th = ev.target.closest('[data-lth]');
+        if (th) { A.state.theme = th.dataset.lth; return refresh(); }
+        const ac = ev.target.closest('[data-lacc]');
+        if (ac) { A.state.accent = ac.dataset.lacc; return refresh(); }
+        const fn = ev.target.closest('[data-lfont]');
+        if (fn) { A.state.uiPrefs = Object.assign({ density: 'cozy', font: 'sans', cardStyle: 'glass' }, A.state.uiPrefs, { font: fn.dataset.lfont }); return refresh(); }
+        const dn = ev.target.closest('[data-ldens]');
+        if (dn) { A.state.uiPrefs = Object.assign({ density: 'cozy', font: 'sans', cardStyle: 'glass' }, A.state.uiPrefs, { density: dn.dataset.ldens }); return refresh(); }
+      };
+      const pick = pop.querySelector('#lib-acc-pick');
+      if (pick) pick.oninput = ev => { A.state.accent = ev.target.value; A.save(); A.applyTheme(); };
+    }
+    document.addEventListener('click', ev => {
+      if (ev.target.closest('#lib-theme-btn')) { ev.stopPropagation(); return openLibThemePop(); }
+      const pop = document.getElementById('lib-theme-pop');
+      if (pop && !pop.contains(ev.target)) { pop.remove(); const b = document.getElementById('lib-theme-btn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+    });
+    document.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') { const pop = document.getElementById('lib-theme-pop'); if (pop) { pop.remove(); const b = document.getElementById('lib-theme-btn'); if (b) b.setAttribute('aria-expanded', 'false'); } }
+    });
     A.go = id => {
       if (id === 'books') return A.render();
       location.href = 'index.html?go=' + encodeURIComponent(id);

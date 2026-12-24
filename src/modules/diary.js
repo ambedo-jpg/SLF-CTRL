@@ -267,6 +267,7 @@
           <div class="row sp" style="margin-bottom:10px">
             <h2 style="margin:0">${E(editing ? T('dry_edit') : T('dry_write'))}</h2>
             <div class="row" style="gap:6px">
+              <button type="button" class="btn s" id="dry-zen-btn" data-act="dzen" title="${E(A.lang() === 'en' ? 'Zen focus mode' : 'Chế độ tập trung')}">🧘 ${E(A.lang() === 'en' ? 'Zen' : 'Tập trung')}</button>
               <button type="button" class="btn s ${mod.showStyle ? 'on' : ''}" data-act="dtogglestyle">🎨 ${E(T('dry_style_toggle'))}</button>
               <button type="button" class="btn s" data-act="dprompt">💡 ${E(T('dry_prompt_btn'))}</button>
               <button type="button" class="btn s" data-act="dcancel">${E(T('dry_cancel'))}</button>
@@ -295,7 +296,7 @@
               <span>⭐ ${E(T('dry_fav_only'))}</span>
             </label>
             <div class="row" style="gap:8px">
-              <span class="sub">${E(T('dry_shortcut_hint'))}</span>
+              <span class="sub" id="dry-draft-stat">${E(T('dry_shortcut_hint'))}</span>
               <button class="btn p">${E(T('dry_save_btn'))}</button>
             </div>
           </div>
@@ -408,20 +409,51 @@
 
     after() {
       const ta = document.getElementById('dry-body-in');
-      if (!ta) return;
+      if (!ta) { document.documentElement.classList.remove('dry-zen'); return; }
+      const draftKey = 'ambedo_diary_draft';
+      const stat = document.getElementById('dry-draft-stat');
+      if (!mod.editId && !ta.value.trim()) {
+        try {
+          const saved = localStorage.getItem(draftKey);
+          if (saved) { ta.value = saved; if (stat) stat.textContent = A.lang() === 'en' ? 'Draft restored' : 'Đã khôi phục bản nháp'; }
+        } catch (e) {}
+      }
       const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.max(160, ta.scrollHeight) + 'px'; };
       fit();
-      ta.addEventListener('input', fit);
+      let draftTimer = null;
+      ta.addEventListener('input', () => {
+        fit();
+        if (mod.editId) return;
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(() => {
+          try {
+            if (ta.value.trim()) localStorage.setItem(draftKey, ta.value);
+            else localStorage.removeItem(draftKey);
+            if (stat) {
+              const now = new Date();
+              const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
+              stat.textContent = A.lang() === 'en' ? `Draft saved ${hh}:${mm}` : `Đã lưu nháp ${hh}:${mm}`;
+            }
+          } catch (e) {}
+        }, 450);
+      });
+      const form = ta.closest('form');
+      if (form) form.addEventListener('submit', () => { try { localStorage.removeItem(draftKey); } catch (e) {} document.documentElement.classList.remove('dry-zen'); });
       ta.addEventListener('keydown', e => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
-          const form = ta.closest('form');
           if (form && form.requestSubmit) form.requestSubmit();
         }
       });
     },
 
     on: {
+      dzen: () => {
+        const on = document.documentElement.classList.toggle('dry-zen');
+        const b = document.getElementById('dry-zen-btn');
+        if (b) b.classList.toggle('on', on);
+        return false;
+      },
       dtogglestyle: () => { mod.showStyle = !mod.showStyle; },
       dclearf: () => { mod.search = ''; mod.moodFilter = -1; mod.tagFilter = ''; mod.favOnly = false; },
       dpaper: el => { prefsOf().paper = el.dataset.p; },

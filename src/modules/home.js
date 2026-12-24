@@ -33,9 +33,9 @@
     music:     { icon: '🎧', vi: 'Nhạc YouTube', en: 'YouTube music' }
   };
 
-  function ring(pct, label, value, extraBtn) {
+  function ring(pct, label, value, extraBtn, idAttr) {
     const r = 22, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct || 0));
-    return `<div class="ring">
+    return `<div class="ring"${idAttr ? ` id="${idAttr}"` : ''}>
       <svg viewBox="0 0 52 52" aria-hidden="true"><circle class="trk" cx="26" cy="26" r="${r}" fill="none" stroke-width="6"/>
       <circle class="val" cx="26" cy="26" r="${r}" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}"/></svg>
       <div><div class="sub">${E(label)}</div><b>${value}</b>${extraBtn || ''}</div></div>`;
@@ -246,7 +246,7 @@
         </div>
         <div class="rings">
           ${ring((dy.steps || 0) / stepT, T('home_steps'), `${fmt(dy.steps)}<span class="sub"> / ${fmt(stepT)}</span>`)}
-          ${ring((dy.water || 0) / waterT, T('home_water'), `${fmt(dy.water)}<span class="sub"> / ${fmt(waterT)}ml</span>`, `<button type="button" class="home-mini-pill" data-act="addwater">+250ml</button>`)}
+          ${ring((dy.water || 0) / waterT, T('home_water'), `${fmt(dy.water)}<span class="sub"> / ${fmt(waterT)}ml</span>`, `<button type="button" class="home-mini-pill" data-act="addwater">+250ml</button>`, 'ring-water')}
           ${ring(wk / goal, T('home_week'), `${wk}<span class="sub"> / ${goal}</span>`)}
         </div>
         ${chips ? `<div class="chips">${chips}</div>` : ''}
@@ -269,7 +269,22 @@
 
       const widgets = p.order.filter(id => !p.hidden.includes(id)).map(id => renderWidget(id, ctx)).join('');
 
-      return `${banner}${customPanel}${heroHtml}${quickHtml}${chartsHtml}
+      const todayEvs = todayScheduleCount(t);
+      const nextEv = todayEvs[0];
+      const topGoal = (s.goals || []).find(g => !g.completed);
+      const focusHtml = (nextEv || topGoal) ? `
+      <div class="card" style="padding:12px 16px;margin-bottom:12px">
+        <div class="row sp" style="gap:10px;flex-wrap:wrap">
+          <div class="row" style="gap:10px;min-width:0;flex:1;flex-wrap:wrap">
+            <span class="chip" style="margin:0">⚡ ${E(L('Tiêu điểm hôm nay', "Today's focus"))}</span>
+            ${nextEv ? `<button type="button" class="btn s" data-go="schedule" style="max-width:100%;overflow:hidden;text-overflow:ellipsis">🗓️ ${E((nextEv.start ? nextEv.start + ' · ' : '') + (nextEv.title || nextEv.name || ''))}</button>` : ''}
+            ${topGoal ? `<button type="button" class="btn s" data-go="goals" style="max-width:100%;overflow:hidden;text-overflow:ellipsis">🎯 ${E(topGoal.title)}</button>` : ''}
+          </div>
+          ${topGoal ? `<button type="button" class="btn s p" data-act="focusdone" data-id="${E(topGoal.id)}" title="${E(L('Đánh dấu hoàn thành mục tiêu', 'Mark goal done'))}">✓ ${E(L('Xong', 'Done'))}</button>` : ''}
+        </div>
+      </div>` : '';
+
+      return `${banner}${customPanel}${heroHtml}${focusHtml}${quickHtml}${chartsHtml}
       <div class="grid g3 mini-cards home-wgrid" id="home-wgrid">
         ${widgets}
       </div>`;
@@ -333,12 +348,31 @@
         return false;
       },
       addwater: () => {
-        const t = U.today();
-        if (!S().gym.daily) S().gym.daily = {};
-        if (!S().gym.daily[t]) S().gym.daily[t] = { steps: 0, water: 0 };
-        S().gym.daily[t].water = (Number(S().gym.daily[t].water) || 0) + 250;
-        A.save(); A.toast('+250ml 💧'); A.render(); return false;
+        if (A.addWaterWithUndo) A.addWaterWithUndo();
+        return false;
+      },
+      focusdone: el => {
+        const g = (S().goals || []).find(x => x.id === el.dataset.id);
+        if (!g) return false;
+        g.completed = true;
+        A.celebrate();
+        const en = A.lang() === 'en';
+        A.toast(en ? 'Goal completed! 🎉' : 'Hoàn thành mục tiêu! 🎉', {
+          label: en ? 'Undo' : 'Hoàn tác',
+          run: () => { g.completed = false; A.save(); A.render(); }
+        });
       }
+    },
+    updateWaterUI() {
+      const el = document.getElementById('ring-water');
+      if (!el) return A.render();
+      const s = S(), t = U.today(), dy = A.gym.dailyOf(t);
+      const waterT = Number(s.gym.waterTarget) || 2500;
+      const r = 22, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, (dy.water || 0) / waterT));
+      const circle = el.querySelector('circle.val');
+      if (circle) circle.setAttribute('stroke-dashoffset', (c * (1 - p)).toFixed(1));
+      const b = el.querySelector('b');
+      if (b) b.innerHTML = `${Number(dy.water || 0).toLocaleString('vi-VN')}<span class="sub"> / ${Number(waterT).toLocaleString('vi-VN')}ml</span>`;
     }
   };
 })(window.A);

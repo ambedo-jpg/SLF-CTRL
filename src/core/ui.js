@@ -290,9 +290,15 @@
     if (appEl) appEl.classList.toggle('side-collapsed', !!ui.sideCollapsed);
     const menuBtn = $('#menu');
     if (menuBtn) {
-      menuBtn.setAttribute('aria-label', A.t('side_toggle'));
-      menuBtn.title = A.t('side_toggle');
+      const mLabel = `${A.t('side_toggle')} (Ctrl+\\)`;
+      menuBtn.setAttribute('aria-label', mLabel);
+      menuBtn.title = mLabel;
       menuBtn.setAttribute('aria-expanded', String(!ui.sideCollapsed));
+    }
+    const palBtn = $('#palette-btn');
+    if (palBtn) {
+      const isEn = A.lang() === 'en';
+      palBtn.title = isEn ? 'Command palette (Ctrl+K) · Shortcuts (?)' : 'Bảng lệnh (Ctrl+K) · Phím tắt (?)';
     }
     $('#side .items-wrap').innerHTML = GROUPS.map(g => {
       const items = list().filter(m => m.group === g.id && isTabVisible(m.id));
@@ -398,25 +404,128 @@
     else focusQuick();
   }
 
-  // ---- Command palette: navigation + actions, arrow-key selection ----
+  function toggleSide() {
+    if (window.innerWidth <= 780) return $('#side').classList.toggle('open');
+    ui.sideCollapsed = !ui.sideCollapsed;
+    A.saveUI();
+    $('#app').classList.toggle('side-collapsed', ui.sideCollapsed);
+    const mb = $('#menu'); if (mb) mb.setAttribute('aria-expanded', String(!ui.sideCollapsed));
+  }
+  function focusQuickOrSearch() {
+    const inp = $('#view input[type="search"], #view input[name="q"], #view input[placeholder*="Tìm"], #view input[placeholder*="Search"], #view form input:not([type="hidden"]):not([type="checkbox"]):not([type="date"]):not([type="number"])');
+    if (inp) { inp.focus(); inp.select && inp.select(); inp.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); }
+    else openPalette();
+  }
+  function isTypingTarget(el) {
+    if (!el) return false;
+    const tag = (el.tagName || '').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  }
+  function openShortcutsModal() {
+    let m = $('#kbd-modal');
+    if (m) { m.remove(); return; }
+    const en = A.lang() === 'en';
+    const L = (vi, e) => en ? e : vi;
+    const rows = [
+      [['Ctrl', 'K'], L('Mở bảng lệnh & tìm nhanh', 'Open command palette & search')],
+      [['/'], L('Nhảy tới ô tìm kiếm / ghi nhanh', 'Focus search or quick input')],
+      [['Ctrl', '\\'], L('Đóng / mở thanh bên', 'Toggle sidebar')],
+      [['['], L('Đóng / mở thanh bên (khi không nhập)', 'Toggle sidebar (outside inputs)')],
+      [['Alt', '1–9'], L('Chuyển nhanh các thẻ trên thanh bên', 'Jump to sidebar tabs')],
+      [['?'], L('Xem bảng phím tắt này', 'Show this shortcut sheet')],
+      [['Esc'], L('Đóng hộp thoại / bảng lệnh', 'Close dialogs / palette')]
+    ];
+    m = document.createElement('div');
+    m.id = 'kbd-modal';
+    m.innerHTML = `<div class="card kbd-box" role="dialog" aria-modal="true" aria-label="${E(L('Phím tắt bàn phím', 'Keyboard shortcuts'))}">
+      <div class="row sp">
+        <h2 style="margin:0">${E(L('Phím tắt bàn phím', 'Keyboard shortcuts'))}</h2>
+        <button type="button" class="btn s icon-btn" id="kbd-close" aria-label="${E(L('Đóng', 'Close'))}">${A.svg('x', 15)}</button>
+      </div>
+      <div class="kbd-list">${rows.map(([keys, desc]) =>
+        `<div class="kbd-item"><span>${E(desc)}</span><span class="kbd-keys">${keys.map(k => `<kbd class="kbd">${E(k)}</kbd>`).join('')}</span></div>`
+      ).join('')}</div>
+      <div class="sub" style="margin-top:12px">${E(L('Mẹo: Trong Ctrl+K bạn có thể gõ chi tiêu nhanh (vd: "cafe 35k"), "+250ml", hoặc tìm sách/mục tiêu/sự kiện.', 'Tip: In Ctrl+K you can type a quick expense (e.g. "coffee 35k"), "+250ml", or search books, goals & events.'))}</div>
+    </div>`;
+    document.body.appendChild(m);
+    m.onclick = ev => { if (ev.target === m || ev.target.closest('#kbd-close')) m.remove(); };
+  }
+  A.openShortcuts = openShortcutsModal;
+
+  // ---- Command palette: navigation + actions + live search, arrow-key selection ----
+  function addWaterWithUndo() {
+    const t = U.today();
+    if (!A.state.gym.daily) A.state.gym.daily = {};
+    if (!A.state.gym.daily[t]) A.state.gym.daily[t] = { steps: 0, water: 0 };
+    const prev = Number(A.state.gym.daily[t].water) || 0;
+    A.state.gym.daily[t].water = prev + 250;
+    A.save();
+    if (A.state.tab === 'home' && A.mods.home && A.mods.home.updateWaterUI) A.mods.home.updateWaterUI();
+    else A.render();
+    const en = A.lang() === 'en';
+    A.toast('+250ml 💧', {
+      label: en ? 'Undo' : 'Hoàn tác',
+      run: () => {
+        if (A.state.gym.daily && A.state.gym.daily[t]) A.state.gym.daily[t].water = prev;
+        A.save();
+        if (A.state.tab === 'home' && A.mods.home && A.mods.home.updateWaterUI) A.mods.home.updateWaterUI();
+        else A.render();
+      }
+    });
+  }
+  A.addWaterWithUndo = addWaterWithUndo;
+
   function actions(q) {
     const out = [];
+    const en = A.lang() === 'en';
+    const L = (vi, e) => en ? e : vi;
     const looksLikeExpense = /\d+(?:[.,]\d+)?\s*(k|tr|m)?\b/i.test(q) && q.trim().split(/\s+/).length >= 2;
     if (looksLikeExpense && A.mods.finance) out.push({ icon: 'plus', label: A.t('pal_add_expense', q.trim()), run: () => { A.mods.finance.on.quick({ q: q.trim() }); A.save(); A.render(); } });
+    out.push({ icon: 'droplet', label: L('Uống nước +250ml', 'Add water +250ml'), keys: 'water nuoc uong 250ml', run: addWaterWithUndo });
+    out.push({ icon: 'menu', label: L('Thu gọn / mở rộng thanh bên', 'Toggle sidebar'), keys: 'sidebar menu panel', kbd: 'Ctrl+\\', run: toggleSide });
+    out.push({ icon: 'library', label: L('Mở Thư viện (trang riêng)', 'Open Library (standalone)'), keys: 'library thu vien sach phim nhac books movies', run: () => { location.href = 'library.html'; } });
     out.push({ icon: A.isDark() ? 'sun' : 'moon', label: A.t('pal_toggle_theme'), keys: 'theme dark light sáng tối giao diện', run: A.toggleTheme });
     out.push({ icon: 'globe', label: A.t('pal_toggle_lang'), keys: 'language ngôn ngữ english tiếng việt', run: () => { A.state.lang = A.lang() === 'vi' ? 'en' : 'vi'; A.save(); A.render(); } });
     if (A.sync && A.sync.user) out.push({ icon: 'refresh', label: A.t('pal_sync'), keys: 'sync đồng bộ cloud', run: () => A.sync.sync() });
     out.push({ icon: 'download', label: A.t('pal_export'), keys: 'export xuất backup json', run: () => A.mods.settings.on.export() });
+    out.push({ icon: 'sliders', label: L('Xem phím tắt bàn phím', 'Keyboard shortcuts'), keys: 'shortcut hotkeys phim tat ?', kbd: '?', run: openShortcutsModal });
     const ql = q.toLowerCase();
     return out.filter((x, i) => (i === 0 && looksLikeExpense) || !ql || (x.label + ' ' + (x.keys || '')).toLowerCase().includes(ql));
+  }
+  function dataMatches(q) {
+    const ql = q.trim().toLowerCase();
+    if (ql.length < 2) return [];
+    const en = A.lang() === 'en';
+    const L = (vi, e) => en ? e : vi;
+    const out = [];
+    (A.state.goals || []).forEach(g => {
+      if ((g.title || '').toLowerCase().includes(ql)) out.push({ icon: 'target', label: g.title, hint: L('Mục tiêu', 'Goal'), run: () => A.go('goals') });
+    });
+    const books = (A.state.books && Array.isArray(A.state.books.items)) ? A.state.books.items : [];
+    books.forEach(b => {
+      if ((b.title || '').toLowerCase().includes(ql) || (b.author || '').toLowerCase().includes(ql)) out.push({ icon: 'book', label: b.title, hint: L('Sách', 'Book'), run: () => { location.href = 'library.html'; } });
+    });
+    const evs = Array.isArray(A.state.schedule) ? A.state.schedule : [];
+    evs.forEach(ev => {
+      const title = ev && (ev.title || ev.name || '');
+      if (title && title.toLowerCase().includes(ql)) out.push({ icon: 'calendar', label: title, hint: ev.date || L('Lịch', 'Event'), run: () => A.go('schedule') });
+    });
+    return out.slice(0, 6);
   }
   function openPalette() {
     let d = $('#pal'); if (d) return d.querySelector('input').focus();
     const prevFocus = document.activeElement;
+    const en = A.lang() === 'en';
+    const L = (vi, e) => en ? e : vi;
     d = document.createElement('div'); d.id = 'pal';
     d.innerHTML = `<div class="card pal-box" role="dialog" aria-modal="true" aria-label="Command palette">
       <div class="pal-in-wrap">${A.svg('search', 16)}<input id="pal-in" placeholder="${E(A.t('palette_ph'))}" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="pal-list"></div>
-      <div id="pal-list" role="listbox"></div></div>`;
+      <div id="pal-list" role="listbox"></div>
+      <div class="pal-foot">
+        <span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> ${E(L('chọn', 'navigate'))}</span>
+        <span><kbd class="kbd">Enter</kbd> ${E(L('mở', 'open'))}</span>
+        <span><kbd class="kbd">Esc</kbd> ${E(L('đóng', 'close'))}</span>
+      </div></div>`;
     document.body.appendChild(d);
     d._prev = prevFocus;
     const inp = d.querySelector('input'), box = d.querySelector('#pal-list');
@@ -426,16 +535,26 @@
       const ql = q.toLowerCase();
       const navs = list().filter(m => (A.tabInfo(m).label + ' ' + m.id + ' ' + (m.keys || '')).toLowerCase().includes(ql))
         .map(m => ({ html: A.tabIcon(m), label: A.tabInfo(m).label, run: () => A.go(m.id) }));
-      const acts = actions(q).map(a => ({ html: A.svg(a.icon), label: a.label, run: a.run }));
-      // When the query looks like an expense, lead with that action
-      items = acts.length && /\d/.test(q) ? acts.concat(navs) : navs.concat(acts);
+      const acts = actions(q).map(a => ({ html: A.svg(a.icon), label: a.label, kbd: a.kbd, run: a.run }));
+      const hits = dataMatches(q).map(h => ({ html: A.svg(h.icon), label: h.label, hint: h.hint, run: h.run }));
+      const navFirst = !(acts.length && /\d/.test(q));
+      const groups = navFirst
+        ? [[A.t('pal_nav'), navs], [L('Kết quả dữ liệu', 'Your data'), hits], [A.t('pal_actions'), acts]]
+        : [[A.t('pal_actions'), acts], [L('Kết quả dữ liệu', 'Your data'), hits], [A.t('pal_nav'), navs]];
+      items = [];
+      let html = '';
+      groups.forEach(([title, arr]) => {
+        if (!arr.length) return;
+        const offset = items.length;
+        items = items.concat(arr);
+        html += `<div class="pal-sec">${E(title)}</div>` + arr.map((it, i) => {
+          const on = offset + i === idx;
+          const tail = it.kbd ? `<kbd class="kbd">${E(it.kbd)}</kbd>` : (it.hint ? `<span class="pal-hint">${E(it.hint)}</span>` : '');
+          return `<button type="button" class="nav pal-row ${on ? 'on' : ''}" role="option" aria-selected="${on}" data-pi="${offset + i}"><span class="pal-row-l"><span class="ico">${it.html}</span><span class="lbl">${E(it.label)}</span></span>${tail}</button>`;
+        }).join('');
+      });
       idx = Math.min(idx, Math.max(0, items.length - 1));
-      const sec = (title, arr, offset) => arr.length ? `<div class="pal-sec">${E(title)}</div>` + arr.map((it, i) =>
-        `<button type="button" class="nav ${offset + i === idx ? 'on' : ''}" role="option" aria-selected="${offset + i === idx}" data-pi="${offset + i}"><span class="ico">${it.html}</span><span class="lbl">${E(it.label)}</span></button>`).join('') : '';
-      const navFirst = items[0] && navs.includes(items[0]);
-      box.innerHTML = items.length
-        ? (navFirst ? sec(A.t('pal_nav'), navs, 0) + sec(A.t('pal_actions'), acts, navs.length) : sec(A.t('pal_actions'), acts, 0) + sec(A.t('pal_nav'), navs, acts.length))
-        : `<div class="sub" style="padding:10px">${E(A.t('pal_empty'))}</div>`;
+      box.innerHTML = items.length ? html : `<div class="sub" style="padding:10px">${E(A.t('pal_empty'))}</div>`;
       const on = box.querySelector('.nav.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     };
     const pick = i => { const it = items[i]; if (!it) return; closePalette(true); it.run(); };
@@ -456,8 +575,49 @@
     if (!skipRestore && prev && prev.focus) prev.focus();
   }
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
-    if (e.key === 'Escape') { closePalette(); $('#side').classList.remove('open'); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return openPalette(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === '\\') { e.preventDefault(); return toggleSide(); }
+    if (e.key === 'Escape') {
+      const km = $('#kbd-modal'); if (km) km.remove();
+      closePalette();
+      $('#side').classList.remove('open');
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) {
+      const vis = list().filter(m => isTabVisible(m.id));
+      const target = vis[Number(e.key) - 1];
+      if (target) { e.preventDefault(); return A.go(target.id); }
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target) && !$('#pal')) {
+      if (e.key === '?') { e.preventDefault(); return openShortcutsModal(); }
+      if (e.key === '[') { e.preventDefault(); return toggleSide(); }
+      if (e.key === '/') { e.preventDefault(); return focusQuickOrSearch(); }
+      // Module-specific laptop shortcuts
+      if (A.state.tab === 'timesheet' && A.mods.timesheet) {
+        const ts = A.mods.timesheet;
+        if (/^[0-6]$/.test(e.key)) {
+          e.preventDefault();
+          const v = Number(e.key);
+          const cur = A.timesheetEntry ? A.timesheetEntry(ts.sel) : { type: 'school', note: '' };
+          if (v > 0) A.state.timesheet[ts.sel] = { n: v, type: cur.type, note: cur.note };
+          else delete A.state.timesheet[ts.sel];
+          A.save(); A.render(); A.toast(`${ts.sel}: ${v}`);
+          return;
+        }
+        const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+        if (delta) {
+          e.preventDefault();
+          ts.sel = U.addDays(ts.sel || U.today(), delta);
+          A.state.month = ts.sel.slice(0, 7);
+          A.render();
+          return;
+        }
+      }
+      if (A.state.tab === 'schedule' && e.key.toLowerCase() === 't') {
+        const todayBtn = $('#view [data-act="sc_today"], #view [data-act="today"], #view [data-act="gotoday"]');
+        if (todayBtn) { e.preventDefault(); todayBtn.click(); return; }
+      }
+    }
     // Make non-button clickable cards keyboard-operable
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-go][tabindex], .card[data-act][tabindex]')) { e.preventDefault(); e.target.click(); }
   });

@@ -626,6 +626,16 @@
       </span>
     </div>`).join('') || `<div class="sub">${E(T('wd_wish_empty'))}</div>`;
 
+    const leastWorn = data.items.slice().sort((a, b) => (a.wearCount || 0) - (b.wearCount || 0)).slice(0, 5);
+    const leastHtml = leastWorn.length ? leastWorn.map(it => `<div class="row sp wd-gap-row">
+      <div class="row" style="gap:8px;min-width:0">
+        <span class="wd-swatch" style="${swatchStyle(it.color)}"></span>
+        <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(it.name)}</b>
+        <span class="sub">${E(catLabel(it.cat))}</span>
+      </div>
+      <span class="pct-pill num">${E(isEn ? `${it.wearCount || 0} wears` : `${it.wearCount || 0} lần`)}</span>
+    </div>`).join('') : `<div class="sub">${E(T('wd_empty'))}</div>`;
+
     return `<div class="card">
       <div class="row sp" style="flex-wrap:wrap;gap:10px">
         <div>
@@ -652,6 +662,11 @@
         ${occBars}
       </div>
     </div>
+    ${data.items.length ? `<div class="card">
+      <b style="display:block;margin-bottom:8px">🧺 ${E(isEn ? 'Least worn items' : 'Đồ ít mặc nhất')}</b>
+      <div class="sub" style="margin-bottom:8px">${E(isEn ? 'Good candidates to rotate in or declutter.' : 'Dễ thấy món bị bỏ quên để phối lại hoặc dọn tủ.')}</div>
+      ${leastHtml}
+    </div>` : ''}
     <div class="card">
       <b style="display:block;margin-bottom:10px">${E(T('wd_wish_title'))}</b>
       <form data-form="wdwishadd" class="row" style="gap:8px;margin-bottom:10px">

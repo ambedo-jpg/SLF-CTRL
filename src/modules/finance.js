@@ -471,7 +471,7 @@
         <div class="row"><button class="btn s" data-act="mprev" aria-label="Previous month">‹</button><b>${E(U.monthLabel(ym))}</b><button class="btn s" data-act="mnext" aria-label="Next month">›</button></div>
         <span class="sub">${E(T('fin_total_assets'))}: <b class="num">${U.vnd(total)}</b></span>
       </div>
-      <div class="grid g3">
+      <div class="grid g3 ${A.ui && A.ui.finHide ? 'fin-hide-nums' : ''}">
         <div class="card stat-click ${mod.tab === 'log' && mod.filterType === 'in' && !mod.filterCat ? 'active-in' : ''}" data-act="filtertype" data-type="in" role="button" tabindex="0">
           <div class="row sp"><span class="sub">${E(T('fin_in'))}</span><span class="row" style="gap:4px">${momBadge(st.inn, prevSt.inn, false)}<span class="pct-pill num">${inCount}</span></span></div>
           <div class="big num ok">${U.vnd(st.inn)}</div>
@@ -482,7 +482,7 @@
           <div class="big num">${U.vnd(st.out)}</div>
           <div class="stat-hint">${E(T('fin_tap_hint'))} →</div>
         </div>
-        <div class="card"><div class="row sp"><span class="sub">${E(T('fin_budget'))}</span><button class="btn s" data-act="setbudget">${E(T('edit'))}</button></div><div class="big num">${budget ? U.vnd(Math.max(0, budget - st.out)) : '—'}</div>${budget ? `<div class="bar"><i style="width:${pct}%;${pct > 90 ? 'background:var(--bad)' : ''}"></i></div><div class="sub" style="margin-top:4px">${E(T('fin_left_of', U.vnd(budget)))}</div>` : `<div class="sub">${E(T('fin_not_set'))}</div>`}</div>
+        <div class="card"><div class="row sp"><span class="sub">${E(T('fin_budget'))}</span><span class="row" style="gap:4px"><button type="button" class="btn s icon-btn ${A.ui && A.ui.finHide ? 'on' : ''}" data-act="toggleprivacy" title="${E(A.lang() === 'en' ? 'Hide / show amounts' : 'Ẩn / hiện số tiền')}" aria-label="${E(A.lang() === 'en' ? 'Hide / show amounts' : 'Ẩn / hiện số tiền')}">${A.ui && A.ui.finHide ? '🙈' : '👁'}</button><button class="btn s" data-act="setbudget">${E(T('edit'))}</button></span></div><div class="big num ${budget ? (pct >= 100 ? 'bad' : (pct >= 75 ? '' : 'ok')) : ''}">${budget ? U.vnd(Math.max(0, budget - st.out)) : '—'}</div>${budget ? `<div class="bar"><i style="width:${pct}%;${pct >= 100 ? 'background:var(--bad)' : (pct >= 75 ? 'background:#d97706' : 'background:var(--ok)')}"></i></div><div class="sub" style="margin-top:4px">${E(T('fin_left_of', U.vnd(budget)))}</div>` : `<div class="sub">${E(T('fin_not_set'))}</div>`}</div>
       </div>
       <form data-form="quick" class="card row">
         <input name="q" class="grow" placeholder="${E(T('fin_quick_ph'))}" autocomplete="off" required>
@@ -537,6 +537,13 @@
     },
 
     on: {
+      toggleprivacy: () => {
+        A.ui.finHide = !A.ui.finHide;
+        A.saveUI();
+        A.toast(A.ui.finHide ? (A.lang() === 'en' ? 'Amounts hidden' : 'Đã ẩn số tiền') : (A.lang() === 'en' ? 'Amounts visible' : 'Đã hiện số tiền'));
+        A.render();
+        return false;
+      },
       toggleadd: () => { mod.showAdd = !mod.showAdd; },
       ftab: el => { mod.tab = el.dataset.v; mod.editId = ''; },
       fsort: el => { mod.sort = el.value; },
