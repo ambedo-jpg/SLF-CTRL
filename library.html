@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Thư viện · Ambedo</title>
+<meta name="description" content="Thư viện sách, phim và âm nhạc tối giản của Ambedo — mượt mà, không hiệu ứng nặng.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icons/logo-orange.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<meta name="theme-color" content="#f8f7f4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css?v=3.9.10">
+<style>
+  /* Standalone ultra-light Library mode: no wallpaper, no glass blur, locked 60fps scrolling */
+  html.standalone-lib,
+  html.standalone-lib body {
+    background: var(--bg) !important;
+    background-image: none !important;
+  }
+  html.standalone-lib body::before,
+  html.standalone-lib body::after {
+    display: none !important;
+  }
+  html.standalone-lib .card {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--panel) !important;
+  }
+  .lib-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .lib-top {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  .lib-top-l, .lib-top-r {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .lib-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .lib-brand img { width: 24px; height: 24px; }
+  .lib-back {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--mute);
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    transition: color 0.14s ease, border-color 0.14s ease;
+  }
+  .lib-back:hover { color: var(--text); border-color: color-mix(in srgb, var(--acc) 50%, var(--line)); }
+  .lib-main {
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+    flex: 1;
+  }
+  @media (max-width: 640px) {
+    .lib-top { padding: 10px 14px; }
+    .lib-main { padding: 14px 12px 36px; }
+    .lib-brand span { font-size: 14.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="lib-shell">
+  <header class="lib-top">
+    <div class="lib-top-l">
+      <a class="lib-back" href="index.html" title="Quay lại Ambedo">← <span>Ambedo</span></a>
+      <div class="lib-brand"><img src="assets/icons/logo-orange.svg" alt=""><span>Thư viện</span></div>
+    </div>
+    <div class="lib-top-r">
+      <button class="btn s icon-btn" id="sync-btn" data-state="off" aria-label="Sync"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><i class="dot"></i></button>
+      <button class="btn s" id="lang-btn" title="VI / EN">VI</button>
+      <button class="btn s icon-btn" id="theme" aria-label="Theme"></button>
+    </div>
+  </header>
+  <main class="lib-main">
+    <div id="view" tabindex="-1"></div>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="src/core/i18n.js?v=3.9.10"></script>
+<script src="src/core/store.js?v=3.9.10"></script>
+<script src="src/core/ui.js?v=3.9.10"></script>
+<script src="src/core/sync.js?v=3.9.10"></script>
+<script src="src/modules/books.js?v=3.9.10"></script>
+<script>
+  (function (A) {
+    const root = document.documentElement;
+    root.classList.add('standalone-lib');
+    // Force standalone library to skip glass/wallpaper rendering for maximum smoothness
+    const baseApplyGlass = A.applyGlass;
+    A.applyGlass = () => {
+      root.classList.remove('glass');
+      root.classList.add('no-bg-img');
+      root.style.setProperty('--bg-image', 'none');
+    };
+    A.render = () => {
+      A.applyTheme();
+      const langBtn = document.getElementById('lang-btn');
+      if (langBtn) langBtn.textContent = A.lang().toUpperCase();
+      const themeBtn = document.getElementById('theme');
+      if (themeBtn) {
+        themeBtn.innerHTML = A.svg(A.isDark() ? 'sun' : 'moon', 16);
+        themeBtn.title = A.t('theme_toggle');
+        themeBtn.setAttribute('aria-label', A.t('theme_toggle'));
+      }
+      const mod = A.mods.books;
+      const view = document.getElementById('view');
+      if (mod && view) {
+        view.innerHTML = mod.render();
+        if (mod.after) mod.after();
+      }
+      if (A.sync) A.sync.refreshBadge();
+      const brand = document.querySelector('.lib-brand span');
+      if (brand) brand.textContent = A.lang() === 'en' ? 'Library' : 'Thư viện';
+      document.title = (A.lang() === 'en' ? 'Library' : 'Thư viện') + ' · Ambedo';
+    };
+    A.go = id => {
+      if (id === 'books') return A.render();
+      location.href = 'index.html?go=' + encodeURIComponent(id);
+    };
+    // Keep title consistent when switching tabs or toggling back from main app
+    A.state.tab = 'books';
+    A.render();
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js');
+    }
+  })(window.A);
+</script>
+</body>
+</html>

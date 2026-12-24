@@ -1926,11 +1926,15 @@
   function renderHubTabs() {
     const cur = bk().activeTab || 'books';
     const bCnt = bk().items.length, mCnt = bk().movies.length, uCnt = bk().music.length;
+    const isStandalone = document.documentElement.classList.contains('standalone-lib');
     return `
-      <div class="lib-hub-tabs">
-        <button type="button" class="lib-hub-btn ${cur === 'books' ? 'on' : ''}" data-libtab="books">📚 <span>${E(L('Sách', 'Books'))}</span> <em class="num">${bCnt}</em></button>
-        <button type="button" class="lib-hub-btn ${cur === 'movies' ? 'on' : ''}" data-libtab="movies">🎬 <span>${E(L('Phim', 'Movies'))}</span> <em class="num">${mCnt}</em></button>
-        <button type="button" class="lib-hub-btn ${cur === 'music' ? 'on' : ''}" data-libtab="music">🎧 <span>${E(L('Âm nhạc', 'Music'))}</span> <em class="num">${uCnt}</em></button>
+      <div class="row between wrap" style="gap:10px;align-items:center;margin-bottom:14px">
+        <div class="lib-hub-tabs" style="margin-bottom:0">
+          <button type="button" class="lib-hub-btn ${cur === 'books' ? 'on' : ''}" data-libtab="books">📚 <span>${E(L('Sách', 'Books'))}</span> <em class="num">${bCnt}</em></button>
+          <button type="button" class="lib-hub-btn ${cur === 'movies' ? 'on' : ''}" data-libtab="movies">🎬 <span>${E(L('Phim', 'Movies'))}</span> <em class="num">${mCnt}</em></button>
+          <button type="button" class="lib-hub-btn ${cur === 'music' ? 'on' : ''}" data-libtab="music">🎧 <span>${E(L('Âm nhạc', 'Music'))}</span> <em class="num">${uCnt}</em></button>
+        </div>
+        ${isStandalone ? '' : `<a href="library.html" class="btn s" title="${E(L('Mở giao diện Thư viện tối giản siêu mượt', 'Open lightweight standalone Library'))}">↗ ${E(L('Mở trang riêng', 'Standalone'))}</a>`}
       </div>
     `;
   }
