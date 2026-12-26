@@ -42,15 +42,13 @@ window.A = window.A || { mods: {}, util: {} };
         customTypes: [], hiddenTypes: [], templates: {},
         stepTarget: 8000, waterTarget: 2500, daily: {}
       },
-      es: { cards: {}, done: {}, daily: 10, streak: 0, last: '', xp: 0, history: {} },
-      toeic: { cards: {}, target: 600, examDate: '', scores: [], errors: [], daily: 10, last: '', streak: 0, history: {}, qdone: {} },
       pins: []
     };
   }
 
   function merge(base, raw) {
     const m = Object.assign({}, base, raw);
-    ['gym', 'es', 'toeic', 'rates'].forEach(k => m[k] = Object.assign({}, base[k], (raw && raw[k]) || {}));
+    ['gym', 'rates'].forEach(k => m[k] = Object.assign({}, base[k], (raw && raw[k]) || {}));
     if (!m.gym.plan) m.gym.plan = base.gym.plan;
     if (!m.gym.daily) m.gym.daily = {};
     if (!m.gym.customTypes) m.gym.customTypes = [];

@@ -1,6 +1,6 @@
 ﻿// Service Worker — Ambedo (v3.9.1)
 // Network-first for the app shell so JS/CSS/i18n always update together; falls back to cache offline.
-const CACHE_NAME = 'ambedo-v4.0.6';
+const CACHE_NAME = 'ambedo-v4.0.7';
 const ASSETS = ['./', './index.html', './library.html', './manifest.json', './assets/css/app.css',
   './assets/images/bg-ghibli-forest.jpg',
   './assets/icons/logo-orange.svg',

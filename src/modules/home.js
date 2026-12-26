@@ -1,6 +1,6 @@
 (function (A) {
   const U = A.util, S = () => A.state, E = U.esc, T = A.t;
-  const DEFAULT_ORDER = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'goals', 'quote', 'music'];
+  const DEFAULT_ORDER = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'goals', 'birthdays', 'bills', 'quote', 'music'];
   let customizing = false;
   let quoteModal = false;
   let dragId = '';
@@ -41,7 +41,8 @@
       s.homePrefs = { order: DEFAULT_ORDER.slice(), hidden: [], showHero: true, showCharts: true, showQuick: true };
     }
     if (!Array.isArray(s.homePrefs.order)) s.homePrefs.order = DEFAULT_ORDER.slice();
-    // Ensure any newly added widgets appear in order
+    // Drop removed legacy widgets and ensure newly added widgets appear in order
+    s.homePrefs.order = s.homePrefs.order.filter(id => id !== 'spanish' && id !== 'toeic');
     DEFAULT_ORDER.forEach(id => { if (!s.homePrefs.order.includes(id)) s.homePrefs.order.push(id); });
     if (!Array.isArray(s.homePrefs.hidden)) s.homePrefs.hidden = [];
     if (s.homePrefs.showHero === undefined) s.homePrefs.showHero = true;
@@ -57,9 +58,9 @@
     books:     { icon: '📚', vi: 'Sách đang đọc', en: 'Currently reading' },
     schedule:  { icon: '🗓️', vi: 'Lịch trình hôm nay', en: "Today's schedule" },
     timesheet: { icon: '⏱️', vi: 'Chấm công hôm nay', en: 'Timesheet today' },
-    spanish:   { icon: '🇪🇸', vi: 'Tiếng Tây Ban Nha', en: 'Spanish' },
-    toeic:     { icon: '📖', vi: 'TOEIC', en: 'TOEIC' },
     goals:     { icon: '🎯', vi: 'Mục tiêu', en: 'Goals' },
+    birthdays: { icon: '🎂', vi: 'Sinh nhật sắp tới', en: 'Upcoming birthdays' },
+    bills:     { icon: '🧾', vi: 'Hóa đơn sắp hạn', en: 'Upcoming bills' },
     quote:     { icon: '✨', vi: 'Trích dẫn ngẫu nhiên', en: 'Daily quote' },
     music:     { icon: '🎧', vi: 'Nhạc YouTube', en: 'YouTube music' }
   };
@@ -88,7 +89,7 @@
       const d = U.addDays(start, i);
       if (d > t) { cells += '<i class="fut"></i>'; continue; }
       const gl = s.gym.logs[d], dy = (s.gym.daily && s.gym.daily[d]) || {};
-      const lv = (gl && gl.done ? 1 : 0) + ((s.es.history || {})[d] ? 1 : 0) + ((s.toeic.history || {})[d] ? 1 : 0) + ((dy.steps || 0) >= stepT ? 1 : 0);
+      const lv = (gl && gl.done ? 1 : 0) + ((dy.steps || 0) >= stepT ? 2 : 0) + (Array.isArray(s.diary) && s.diary.some(x => x && x.date === d) ? 1 : 0);
       cells += `<i data-l="${lv}" title="${d}"></i>`;
     }
     return `<div class="heat" role="img" aria-label="${E(T('home_activity'))}">${cells}</div>
@@ -211,16 +212,49 @@
     if (id === 'timesheet') {
       return card('timesheet', T('home_ts'), ctx.tsN ? E(T('home_ts_periods', ctx.tsN)) : E(T('home_ts_none')), E(T('home_ts_sub', U.vnd(A.timesheetStats(ctx.ym).total))));
     }
-    if (id === 'spanish') {
-      if (!A.es) return '';
-      return card('spanish', T('home_es'), E(T('home_due_cards', ctx.due)), E(T('home_es_sub', U.streakNow('es'), A.es.learned(), A.es.total)));
-    }
-    if (id === 'toeic') {
-      if (!A.toeicInfo) return '';
-      return card('toeic', T('home_toeic'), E(T('home_due_cards', ctx.td)), ctx.dl === null ? E(T('home_no_exam')) : ctx.dl > 0 ? E(T('home_days_left', ctx.dl)) : E(T('home_exam_passed')));
-    }
     if (id === 'goals') {
       return card('goals', T('home_goals'), E(T('home_goals_open', s.goals.filter(g => !g.completed).length)), E(T('home_goals_done', s.goals.filter(g => g.completed).length)));
+    }
+    if (id === 'birthdays') {
+      const now = new Date(ctx.t + 'T00:00:00');
+      const list = (Array.isArray(s.people) ? s.people : []).map(p => {
+        const raw = String((p && p.birthday) || '').trim();
+        const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+        const short = /^(\d{2})-(\d{2})$/.exec(raw);
+        const m = full ? Number(full[2]) : short ? Number(short[1]) : 0;
+        const d = full ? Number(full[3]) : short ? Number(short[2]) : 0;
+        if (!m || !d) return null;
+        let next = new Date(now.getFullYear(), m - 1, d);
+        if (next < now) next = new Date(now.getFullYear() + 1, m - 1, d);
+        const daysLeft = Math.round((next - now) / 86400000);
+        return daysLeft <= 30 ? { name: p.name, daysLeft, label: `${U.pad(d)}/${U.pad(m)}` } : null;
+      }).filter(Boolean).sort((a, b) => a.daysLeft - b.daysLeft);
+      const nx = list[0];
+      return card('people', L('Sinh nhật sắp tới', 'Upcoming birthdays'),
+        nx ? E(nx.name) : E(L('Không có', 'None')),
+        nx ? E(`${nx.daysLeft === 0 ? L('Hôm nay!', 'Today!') : L(`Còn ${nx.daysLeft} ngày`, `In ${nx.daysLeft}d`)} · ${nx.label}${list.length > 1 ? ` (+${list.length - 1})` : ''}`) : E(L('Trong 30 ngày tới', 'Next 30 days')));
+    }
+    if (id === 'bills') {
+      const now = new Date(ctx.t + 'T00:00:00');
+      const soon = [];
+      (Array.isArray(s.subscriptions) ? s.subscriptions : []).forEach(sub => {
+        if (!sub || !sub.dayOfMonth) return;
+        let next = new Date(now.getFullYear(), now.getMonth(), sub.dayOfMonth);
+        if (next < now) next = new Date(now.getFullYear(), now.getMonth() + 1, sub.dayOfMonth);
+        const daysLeft = Math.round((next - now) / 86400000);
+        if (daysLeft <= 14) soon.push({ name: sub.name, amount: Number(sub.amount) || 0, daysLeft });
+      });
+      (Array.isArray(s.debts) ? s.debts : []).forEach(db => {
+        if (!db || !db.due) return;
+        const dt = new Date(db.due + 'T00:00:00');
+        const daysLeft = Math.round((dt - now) / 86400000);
+        if (daysLeft >= 0 && daysLeft <= 14) soon.push({ name: db.who, amount: Number(db.amount) || 0, daysLeft });
+      });
+      soon.sort((a, b) => a.daysLeft - b.daysLeft);
+      const nx = soon[0];
+      return card('finance', L('Hóa đơn sắp hạn', 'Upcoming bills'),
+        nx ? E(U.vnd(nx.amount)) : E(L('Ổn rồi', 'All clear')),
+        nx ? E(`${nx.name} · ${nx.daysLeft === 0 ? L('Hôm nay', 'Today') : L(`${nx.daysLeft} ngày nữa`, `in ${nx.daysLeft}d`)}${soon.length > 1 ? ` (+${soon.length - 1})` : ''}`) : E(L('Không có hạn trong 14 ngày', 'Nothing due in 14d')));
     }
     if (id === 'books') {
       const items = (s.books && Array.isArray(s.books.items)) ? s.books.items : [];
@@ -282,20 +316,15 @@
       const dy = A.gym.dailyOf(t);
       const stepT = Number(s.gym.stepTarget) || 8000, waterT = Number(s.gym.waterTarget) || 2500;
       const tsN = A.timesheetEntry ? A.timesheetEntry(t).n : (typeof s.timesheet[t] === 'object' ? (s.timesheet[t].n || 0) : (s.timesheet[t] || 0));
-      const due = A.es ? A.es.dueCount() : 0;
-      const td = A.toeicInfo ? A.toeicInfo.due() : 0;
-      const dl = A.toeicInfo ? A.toeicInfo.daysLeft() : null;
       const wk = A.gym.weekDone(t), goal = Number(s.gym.goal) || 3;
       const h = new Date().getHours();
       const hi = T(h < 11 ? 'home_hi_morning' : h < 18 ? 'home_hi_afternoon' : 'home_hi_evening', (s.owner || '').split(' ').pop() || 'bạn');
       const fmt = n => Number(n || 0).toLocaleString('vi-VN');
       const p = hp();
-      const ctx = { t, ym, st, safe, total, gp, gl, tsN, due, td, dl, wk };
+      const ctx = { t, ym, st, safe, total, gp, gl, tsN, wk };
 
       const chips = [
-        A.es && U.streakNow('es') ? `<span class="chip">${A.svg('flame', 14)} ${E(T('home_streak_es'))}: ${U.streakNow('es')}</span>` : '',
-        A.gym.gymStreak() ? `<span class="chip">${A.svg('dumbbell', 14)} ${E(T('home_streak_gym'))}: ${A.gym.gymStreak()}</span>` : '',
-        A.toeicInfo && dl !== null && dl > 0 ? `<span class="chip">${A.svg('book', 14)} TOEIC: ${E(T('home_days_left', dl))}</span>` : ''
+        A.gym.gymStreak() ? `<span class="chip">${A.svg('dumbbell', 14)} ${E(T('home_streak_gym'))}: ${A.gym.gymStreak()}</span>` : ''
       ].join('');
 
       const banner = A.sync && !A.sync.user && !A.ui.hideSyncBanner ? `

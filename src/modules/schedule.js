@@ -27,7 +27,7 @@
       today: 'Hôm nay', create: 'Tạo', day: 'Ngày', week: 'Tuần', month: 'Tháng', agenda: 'Lịch biểu',
       search_ph: 'Tìm sự kiện…', settings: 'Tùy chỉnh lịch', sidebar_toggle: 'Ẩn/hiện thanh bên',
       my_cals: 'Lịch của tôi', overlays: 'Tích hợp từ Ambedo',
-      ov_gym: 'Lịch tập Gym', ov_work: 'Ca chấm công', ov_toeic: 'Ngày thi TOEIC', ov_goals: 'Hạn mục tiêu',
+      ov_gym: 'Lịch tập Gym', ov_work: 'Ca chấm công', ov_goals: 'Hạn mục tiêu',
       all_day: 'Cả ngày', event_new: 'Thêm sự kiện', event_edit: 'Chi tiết & sửa sự kiện',
       title_ph: 'Thêm tiêu đề…', loc_ph: 'Thêm địa điểm (tùy chọn)', note_ph: 'Thêm ghi chú / mô tả…',
       date: 'Ngày', start: 'Bắt đầu', end: 'Kết thúc', repeat: 'Lặp lại', until: 'Lặp đến ngày',
@@ -68,13 +68,13 @@
       dow_full: ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'],
       month_short: ['Th1', 'Th2', 'Th3', 'Th4', 'Th5', 'Th6', 'Th7', 'Th8', 'Th9', 'Th10', 'Th11', 'Th12'],
       month_full: ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'],
-      stats_today: '{0}/{1} xong hôm nay · {2}h', toeic_exam: 'Thi TOEIC', goal_due: 'Hạn: {0}', work_shift: '{0} ca làm'
+      stats_today: '{0}/{1} xong hôm nay · {2}h', goal_due: 'Hạn: {0}', work_shift: '{0} ca làm'
     },
     en: {
       today: 'Today', create: 'Create', day: 'Day', week: 'Week', month: 'Month', agenda: 'Schedule',
       search_ph: 'Search events…', settings: 'Calendar settings', sidebar_toggle: 'Toggle sidebar',
       my_cals: 'My calendars', overlays: 'Ambedo layers',
-      ov_gym: 'Gym plan', ov_work: 'Work shifts', ov_toeic: 'TOEIC exam', ov_goals: 'Goal deadlines',
+      ov_gym: 'Gym plan', ov_work: 'Work shifts', ov_goals: 'Goal deadlines',
       all_day: 'All day', event_new: 'New event', event_edit: 'Event details',
       title_ph: 'Add title…', loc_ph: 'Add location (optional)', note_ph: 'Add description / notes…',
       date: 'Date', start: 'Start', end: 'End', repeat: 'Repeat', until: 'Repeat until',
@@ -115,7 +115,7 @@
       dow_full: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
       month_short: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
       month_full: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-      stats_today: '{0}/{1} done today · {2}h', toeic_exam: 'TOEIC Exam', goal_due: 'Due: {0}', work_shift: '{0} shift(s)'
+      stats_today: '{0}/{1} done today · {2}h', goal_due: 'Due: {0}', work_shift: '{0} shift(s)'
     }
   };
 
@@ -174,7 +174,7 @@
     if (p.snapMin !== 15 && p.snapMin !== 30) p.snapMin = 15;
     if (typeof p.hideDone !== 'boolean') p.hideDone = false;
     if (!p.overlays || typeof p.overlays !== 'object') {
-      p.overlays = { gym: true, work: true, toeic: true, goals: true };
+      p.overlays = { gym: true, work: true, goals: true };
     } else if (p.overlays.work === undefined && p.overlays.timesheet !== undefined) {
       p.overlays.work = !!p.overlays.timesheet;
     }
@@ -306,15 +306,12 @@
       });
   }
 
-  // Smart overlays from other Ambedo modules (Gym, Timesheet, TOEIC, Goals)
+  // Smart overlays from other Ambedo modules (Gym, Timesheet, Goals)
   function overlaysOn(dateStr) {
     const s = S(), p = ensurePrefs(), ov = p.overlays || {};
     const off = dayOffInfo(dateStr);
     const skipWorkOv = off && !mod.showOffSkipped && (off.mode === 'work' || off.mode === 'all');
     const out = [];
-    if (ov.toeic && s.toeic && s.toeic.examDate === dateStr) {
-      out.push({ id: '_toeic', label: `📘 ${T('toeic_exam')}`, color: '#d50000', go: 'toeic' });
-    }
     if (ov.goals && Array.isArray(s.goals)) {
       s.goals.forEach(g => {
         if (g.deadline === dateStr) {
@@ -559,7 +556,6 @@
             ${[
               ['gym', T('ov_gym'), '#0b8043'],
               ['work', T('ov_work'), '#039be5'],
-              ['toeic', T('ov_toeic'), '#d50000'],
               ['goals', T('ov_goals'), '#f4511e']
             ].map(([k, lbl, col]) => `
               <label class="gc-cal-item" style="--cal-c:${col}">
