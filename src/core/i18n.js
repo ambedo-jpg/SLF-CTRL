@@ -4,8 +4,8 @@ window.A = window.A || { mods: {}, util: {} };
   const DICT = {
     vi: {
       // Groups
-      grp_main: 'Tổng quan', grp_money: 'Tài chính', grp_work: 'Công việc',
-      grp_health: 'Sức khỏe', grp_learn: 'Học tập', grp_sys: 'Hệ thống',
+      grp_main: 'Tổng quan', grp_money: 'Tài chính', grp_work: 'Kế hoạch',
+      grp_life: 'Đời sống', grp_learn: 'Thư viện', grp_sys: 'Hệ thống',
       // Default tab names
       tab_home: 'Hôm nay', tab_home_s: 'Hôm nay',
       tab_finance: 'Chi tiêu & Ví', tab_finance_s: 'Chi tiêu',
@@ -287,8 +287,8 @@ window.A = window.A || { mods: {}, util: {} };
     },
     en: {
       // Groups
-      grp_main: 'Overview', grp_money: 'Finance', grp_work: 'Work',
-      grp_health: 'Health', grp_learn: 'Learning', grp_sys: 'System',
+      grp_main: 'Overview', grp_money: 'Finance', grp_work: 'Planning',
+      grp_life: 'Life', grp_learn: 'Library', grp_sys: 'System',
       // Default tab names
       tab_home: 'Today', tab_home_s: 'Today',
       tab_finance: 'Expenses & Wallets', tab_finance_s: 'Finance',

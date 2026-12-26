@@ -57,7 +57,7 @@
   A.gym = { plan, weekDone, gymStreak, dayType, dailyOf };
 
   const mod = A.mods.gym = {
-    id: 'gym', group: 'health', order: 30, icon: '🏋️', label: 'Lịch tập Gym', short: 'Gym',
+    id: 'gym', group: 'life', order: 30, icon: '🏋️', label: 'Lịch tập Gym', short: 'Gym',
     subKey: 'sub_gym', keys: 'gym tập workout steps water',
     sel: U.today(), view: 'cal', editType: 'Push',
     render() {

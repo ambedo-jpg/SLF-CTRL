@@ -195,7 +195,7 @@
   }
 
   const mod = A.mods.diary = {
-    id: 'diary', group: 'main', order: 5, icon: '📝',
+    id: 'diary', group: 'life', order: 34, icon: '📝',
     label: 'Nhật ký', short: 'Nhật ký', labelEn: 'Diary', shortEn: 'Diary',
     subKey: 'sub_diary', keys: 'diary journal nhật ký viết note tâm trạng nhạc',
     moodFilter: -1, tagFilter: '', favOnly: false, search: '', sort: 'new',

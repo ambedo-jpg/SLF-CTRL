@@ -2344,7 +2344,7 @@
   }
 
   A.mods.books = {
-    id: 'books', order: 58, group: 'learn', icon: '📚',
+    id: 'books', order: 50, group: 'learn', icon: '📚',
     titleKey: 'tab_books', shortKey: 'tab_books_s', subKey: 'sub_books',
     render() {
       if (!document.documentElement.classList.contains('standalone-lib')) return renderLauncher();

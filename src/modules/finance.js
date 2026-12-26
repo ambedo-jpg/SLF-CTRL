@@ -385,6 +385,7 @@
           </div>
         </div>`;
       } else if (mod.tab === 'sub') {
+      const unloggedSubs = s.subscriptions.filter(x => x.lastLoggedMonth !== ym);
         body = `<div class="card"><div class="tbl-wrap"><table>${s.subscriptions.map(x => {
           const logged = x.lastLoggedMonth === ym;
           return `<tr>
@@ -396,7 +397,10 @@
             </td>
           </tr>`;
         }).join('') || `<tr><td class="mute">${E(T('fin_no_sub'))}</td></tr>`}</table></div>
-        <div class="sub" style="margin:10px 0">${E(T('fin_sub_total'))}: <b class="num">${U.vnd(s.subscriptions.reduce((a, x) => a + x.amount, 0))}</b></div>
+        <div class="row sp" style="margin:10px 0;gap:8px;flex-wrap:wrap">
+          <div class="sub">${E(T('fin_sub_total'))}: <b class="num">${U.vnd(s.subscriptions.reduce((a, x) => a + x.amount, 0))}</b></div>
+          ${unloggedSubs.length ? `<button type="button" class="btn s p" data-act="logallsubs">${E(A.lang() === 'en' ? `Log all unlogged (${unloggedSubs.length})` : `Ghi tất cả chưa ghi (${unloggedSubs.length})`)}</button>` : ''}
+        </div>
         <form data-form="addsub" class="row">
           <input name="name" class="grow" placeholder="${E(T('name'))}" required>
           <input name="amount" type="text" inputmode="decimal" placeholder="${E(T('fin_amt_ph'))}" required style="width:130px">
@@ -467,6 +471,33 @@
         <button type="button" class="btn s" data-act="toggleadd">${E(T('close'))}</button>
       </form>` : '';
 
+      const isCurMonth = ym === U.today().slice(0, 7);
+      const dim = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate();
+      const dom = isCurMonth ? Math.max(1, Number(U.today().slice(8))) : dim;
+      const daysLeft = Math.max(1, dim - dom + 1);
+      const net = st.inn - st.out;
+      const savRate = st.inn > 0 ? Math.round((net / st.inn) * 100) : null;
+      const safeDay = (budget && isCurMonth) ? Math.max(0, Math.floor((budget - st.out) / daysLeft)) : null;
+      const projOut = isCurMonth && st.out > 0 ? Math.round((st.out / dom) * dim) : null;
+      const isEn = A.lang() === 'en';
+      const insightBar = `<div class="card insight-strip ${A.ui && A.ui.finHide ? 'fin-hide-nums' : ''}" style="margin-bottom:12px">
+        <div class="insight-box">
+          <div class="sub">${E(isEn ? 'Net cashflow' : 'Dòng tiền ròng')}</div>
+          <b class="num ${net >= 0 ? 'ok' : 'bad'}">${net >= 0 ? '+' : '−'}${U.vnd(Math.abs(net))}</b>
+        </div>
+        <div class="insight-box">
+          <div class="sub">${E(isEn ? 'Savings rate' : 'Tỷ lệ tiết kiệm')}</div>
+          <b class="num ${savRate === null ? '' : (savRate >= 20 ? 'ok' : (savRate < 0 ? 'bad' : ''))}">${savRate === null ? '—' : `${savRate}%`}</b>
+        </div>
+        <div class="insight-box">
+          <div class="sub">${E(isEn ? 'Safe / day' : 'Chi an toàn / ngày')}</div>
+          <b class="num">${safeDay === null ? '—' : U.vnd(safeDay)}</b>
+        </div>
+        <div class="insight-box">
+          <div class="sub">${E(isEn ? 'Projected spend' : 'Dự báo cuối tháng')}</div>
+          <b class="num ${projOut && budget && projOut > budget ? 'bad' : ''}">${projOut === null ? '—' : U.vnd(projOut)}</b>
+        </div>
+      </div>`;
       return `<div class="row sp" style="margin-bottom:12px">
         <div class="row"><button class="btn s" data-act="mprev" aria-label="Previous month">‹</button><b>${E(U.monthLabel(ym))}</b><button class="btn s" data-act="mnext" aria-label="Next month">›</button></div>
         <span class="sub">${E(T('fin_total_assets'))}: <b class="num">${U.vnd(total)}</b></span>
@@ -482,8 +513,9 @@
           <div class="big num">${U.vnd(st.out)}</div>
           <div class="stat-hint">${E(T('fin_tap_hint'))} →</div>
         </div>
-        <div class="card"><div class="row sp"><span class="sub">${E(T('fin_budget'))}</span><span class="row" style="gap:4px"><button type="button" class="btn s icon-btn ${A.ui && A.ui.finHide ? 'on' : ''}" data-act="toggleprivacy" title="${E(A.lang() === 'en' ? 'Hide / show amounts' : 'Ẩn / hiện số tiền')}" aria-label="${E(A.lang() === 'en' ? 'Hide / show amounts' : 'Ẩn / hiện số tiền')}">${A.ui && A.ui.finHide ? '🙈' : '👁'}</button><button class="btn s" data-act="setbudget">${E(T('edit'))}</button></span></div><div class="big num ${budget ? (pct >= 100 ? 'bad' : (pct >= 75 ? '' : 'ok')) : ''}">${budget ? U.vnd(Math.max(0, budget - st.out)) : '—'}</div>${budget ? `<div class="bar"><i style="width:${pct}%;${pct >= 100 ? 'background:var(--bad)' : (pct >= 75 ? 'background:#d97706' : 'background:var(--ok)')}"></i></div><div class="sub" style="margin-top:4px">${E(T('fin_left_of', U.vnd(budget)))}</div>` : `<div class="sub">${E(T('fin_not_set'))}</div>`}</div>
+        <div class="card"><div class="row sp"><span class="sub">${E(T('fin_budget'))}</span><span class="row" style="gap:4px"><button type="button" class="btn s icon-btn ${A.ui && A.ui.finHide ? 'on' : ''}" data-act="toggleprivacy" title="${E(isEn ? 'Hide / show amounts' : 'Ẩn / hiện số tiền')}" aria-label="${E(isEn ? 'Hide / show amounts' : 'Ẩn / hiện số tiền')}">${A.ui && A.ui.finHide ? '🙈' : '👁'}</button><button class="btn s" data-act="setbudget">${E(T('edit'))}</button></span></div><div class="big num ${budget ? (pct >= 100 ? 'bad' : (pct >= 75 ? '' : 'ok')) : ''}">${budget ? U.vnd(Math.max(0, budget - st.out)) : '—'}</div>${budget ? `<div class="bar"><i style="width:${pct}%;${pct >= 100 ? 'background:var(--bad)' : (pct >= 75 ? 'background:#d97706' : 'background:var(--ok)')}"></i></div><div class="sub" style="margin-top:4px">${E(T('fin_left_of', U.vnd(budget)))}</div>` : `<div class="sub">${E(T('fin_not_set'))}</div>`}</div>
       </div>
+      ${insightBar}
       <form data-form="quick" class="card row">
         <input name="q" class="grow" placeholder="${E(T('fin_quick_ph'))}" autocomplete="off" required>
         <button class="btn p">${E(T('home_quick_btn'))}</button>
@@ -686,6 +718,21 @@
         });
         x.lastLoggedMonth = ym;
         A.toast(T('fin_sub_logged_toast', x.name));
+      },
+      logallsubs: () => {
+        const s = S(), ym = s.month;
+        const list = s.subscriptions.filter(x => x.lastLoggedMonth !== ym);
+        if (!list.length) return false;
+        list.forEach(x => {
+          const day = U.pad(Math.min(28, Math.max(1, Number(x.dayOfMonth) || 1)));
+          const wid = s.wallets.some(w => w.id === x.walletId) ? x.walletId : fallbackWalletId();
+          s.transactions.push({
+            id: U.uid(), date: `${ym}-${day}`, type: 'out', amount: x.amount,
+            note: x.name, category: x.category || 'Dịch vụ số & Viễn thông', walletId: wid, createdAt: Date.now()
+          });
+          x.lastLoggedMonth = ym;
+        });
+        A.toast(A.lang() === 'en' ? `Logged ${list.length} subscriptions` : `Đã ghi nhận ${list.length} khoản định kỳ`);
       },
       delsub: el => { S().subscriptions = S().subscriptions.filter(t => t.id !== el.dataset.id); },
       deldebt: el => {

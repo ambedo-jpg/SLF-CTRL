@@ -103,7 +103,7 @@
   }
 
   const mod = A.mods.people = {
-    id: 'people', group: 'health', order: 42, icon: '👥',
+    id: 'people', group: 'life', order: 36, icon: '👥',
     label: 'Mối quan hệ', short: 'Danh bạ', labelEn: 'People', shortEn: 'People',
     subKey: 'sub_people', keys: 'people contacts friends family birthday relationships mối quan hệ bạn bè gia đình sinh nhật danh bạ',
     filter: 'all',
@@ -122,9 +122,8 @@
       const q = (mod.search || '').trim().toLowerCase();
       let arr = list.filter(p => {
         if (mod.filter === 'pinned' && !p.pinned) return false;
-        else if (mod.filter === 'overdue' && !contactStatus(p).overdue) return false;
         else if (mod.filter === 'bday') { const b = birthdayInfo(p.birthday); if (!b || b.daysLeft > 30) return false; }
-        else if (!['all', 'pinned', 'overdue', 'bday'].includes(mod.filter) && p.group !== mod.filter) return false;
+        else if (!['all', 'pinned', 'bday'].includes(mod.filter) && p.group !== mod.filter) return false;
         if (q) {
           const hay = [p.name, p.relation, p.likes, p.gifts, p.notes, p.phone, p.location, p.social].filter(Boolean).join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
@@ -152,7 +151,6 @@
     render() {
       const list = ensurePeople();
       const pinnedCount = list.filter(p => p.pinned).length;
-      const overdueList = list.filter(p => contactStatus(p).overdue);
       const upcoming = list
         .map(p => ({ p, b: birthdayInfo(p.birthday) }))
         .filter(x => x.b && x.b.daysLeft <= 30)
@@ -180,12 +178,12 @@
               : E(L('Chưa có trong 30 ngày tới', 'None in next 30 days'))}</div>
           </div>
         </div>
-        <div class="card ppl-kpi ${mod.filter === 'overdue' ? 'is-active' : ''}" data-act="ppl_filter" data-v="overdue" role="button" tabindex="0">
-          <div class="ppl-kpi-ico" style="--k-c:${overdueList.length ? '#dc2626' : '#059669'}">${overdueList.length ? '⏰' : '✅'}</div>
+        <div class="card ppl-kpi ${mod.filter === 'pinned' ? 'is-active' : ''}" data-act="ppl_filter" data-v="pinned" role="button" tabindex="0">
+          <div class="ppl-kpi-ico" style="--k-c:#7c3aed">⭐</div>
           <div class="ppl-kpi-body">
-            <div class="sub">${E(L('Cần liên hệ lại', 'Need catch-up'))}</div>
-            <div class="big num ${overdueList.length ? 'bad' : 'ok'}">${overdueList.length}</div>
-            <div class="sub">${overdueList.length ? E(L('Bấm để xem ai lâu chưa hỏi thăm', 'Tap to view overdue')) : E(L('Bạn đang giữ kết nối rất tốt!', 'All caught up!'))}</div>
+            <div class="sub">${E(L('Đã ghim', 'Pinned'))}</div>
+            <div class="big num">${pinnedCount}</div>
+            <div class="sub">${E(pinnedCount ? L('Người thân thiết nhất', 'Your closest circle') : L('Bấm ☆ để ghim lên đầu', 'Tap ☆ to pin to top'))}</div>
           </div>
         </div>
       </div>`;
@@ -222,8 +220,7 @@
         <div class="ppl-chips">
           ${[
             ['all', L('Tất cả', 'All'), list.length],
-            ['pinned', '⭐ ' + L('Đã ghim', 'Pinned'), pinnedCount],
-            ['overdue', '⏰ ' + L('Cần liên hệ', 'Catch up'), overdueList.length]
+            ['pinned', '⭐ ' + L('Đã ghim', 'Pinned'), pinnedCount]
           ].map(([id, lbl, cnt]) => `<button type="button" class="ppl-chip ${mod.filter === id ? 'on' : ''}" data-act="ppl_filter" data-v="${id}">${E(lbl)}${cnt ? ` <span class="ppl-cnt num">${cnt}</span>` : ''}</button>`).join('')}
           ${GROUPS.map(g => {
             const cnt = list.filter(p => p.group === g.id).length;
@@ -262,12 +259,11 @@
       const gifts = splitTags(p.gifts).slice(0, 2);
       const tel = formatHref(p);
 
-      return `<article class="card ppl-card ${cs.overdue ? 'is-overdue' : ''} ${p.pinned ? 'is-pinned' : ''}" style="--p-c:${E(col)}">
+      return `<article class="card ppl-card ${p.pinned ? 'is-pinned' : ''}" style="--p-c:${E(col)}">
         <div class="ppl-card-top">
           <button type="button" class="ppl-card-id" data-act="ppl_edit" data-id="${E(p.id)}">
             <div class="ppl-avatar">
               <span>${E(initials(p.name))}</span>
-              ${cs.overdue ? `<i class="ppl-status-dot" title="${E(L('Cần liên hệ lại', 'Need catch-up'))}"></i>` : ''}
             </div>
             <div class="ppl-id-meta">
               <div class="ppl-name">${E(p.name)}</div>
@@ -285,7 +281,7 @@
             🎂 <span class="num">${E(b.label)}</span>${b.age ? ` <span class="ppl-age">(${b.age})</span>` : ''}
             ${b.isToday ? `<b>· ${E(L('Hôm nay!', 'Today!'))}</b>` : b.soon ? `<b>· ${b.daysLeft}d</b>` : ''}
           </span>` : ''}
-          <span class="ppl-meta-pill status-${cs.state}" title="${p.targetDays ? E(L(`Nhắc mỗi ${p.targetDays} ngày`, `Every ${p.targetDays}d`)) : ''}">
+          <span class="ppl-meta-pill">
             <i class="ppl-dot"></i>${E(cs.label)}
           </span>
         </div>
@@ -352,23 +348,9 @@
           </label>
         </div>
 
-        <div class="ppl-mgrid">
-          <label class="field">${E(L('Lần cuối liên hệ', 'Last contacted'))}
-            <input type="date" name="lastContact" data-chg="ppl_draft" data-k="lastContact" value="${E(d.lastContact || '')}">
-          </label>
-          <label class="field">${E(L('Nhắc liên hệ lại sau', 'Catch-up reminder'))}
-            <select name="targetDays" data-chg="ppl_draft_num" data-k="targetDays">
-              ${[
-                [0, L('Tắt nhắc', 'Off')],
-                [7, L('Mỗi 7 ngày (1 tuần)', 'Every 7 days')],
-                [14, L('Mỗi 14 ngày (2 tuần)', 'Every 14 days')],
-                [30, L('Mỗi 30 ngày (1 tháng)', 'Every 30 days')],
-                [60, L('Mỗi 60 ngày (2 tháng)', 'Every 60 days')],
-                [90, L('Mỗi 90 ngày (3 tháng)', 'Every 90 days')]
-              ].map(([val, lbl]) => `<option value="${val}" ${Number(d.targetDays) === val ? 'selected' : ''}>${E(lbl)}</option>`).join('')}
-            </select>
-          </label>
-        </div>
+        <label class="field">${E(L('Lần cuối liên hệ', 'Last contacted'))}
+          <input type="date" name="lastContact" data-chg="ppl_draft" data-k="lastContact" value="${E(d.lastContact || '')}">
+        </label>
 
         <div class="ppl-mgrid">
           <label class="field">${E(L('Số điện thoại', 'Phone'))}

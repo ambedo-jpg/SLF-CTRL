@@ -942,7 +942,7 @@
   }
 
   const mod = A.mods.wardrobe = {
-    id: 'wardrobe', group: 'health', order: 26, icon: '👕', label: 'Tủ đồ', short: 'Tủ đồ',
+    id: 'wardrobe', group: 'life', order: 32, icon: '👕', label: 'Tủ đồ', short: 'Tủ đồ',
     subKey: 'sub_wardrobe', keys: 'wardrobe closet clothes outfit fit quần áo tủ đồ phối đồ',
     render() {
       const tabs = [

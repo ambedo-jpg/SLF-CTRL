@@ -5,7 +5,7 @@
     { id: 'main', key: 'grp_main' },
     { id: 'money', key: 'grp_money' },
     { id: 'work', key: 'grp_work' },
-    { id: 'health', key: 'grp_health' },
+    { id: 'life', key: 'grp_life' },
     { id: 'learn', key: 'grp_learn' },
     { id: 'sys', key: 'grp_sys' }
   ];

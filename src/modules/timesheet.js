@@ -27,7 +27,7 @@
   A.timesheetEntry = entryOf;
 
   const mod = A.mods.timesheet = {
-    id: 'timesheet', group: 'work', order: 20, icon: '🗓️', label: 'Chấm công', short: 'Chấm công',
+    id: 'timesheet', group: 'money', order: 12, icon: '🗓️', label: 'Chấm công', short: 'Chấm công',
     subKey: 'sub_timesheet', keys: 'lương dạy tiết timesheet work salary',
     sel: U.today(),
     render() {

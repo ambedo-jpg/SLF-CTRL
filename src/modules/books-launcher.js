@@ -5,7 +5,7 @@
   const L = (vi, en) => (A.lang && A.lang() === 'en') ? en : vi;
 
   A.mods.books = {
-    id: 'books', order: 58, group: 'learn', icon: '📚',
+    id: 'books', order: 50, group: 'learn', icon: '📚',
     titleKey: 'tab_books', shortKey: 'tab_books_s', subKey: 'sub_books',
     render() {
       const b = (A.state && A.state.books) || {};
