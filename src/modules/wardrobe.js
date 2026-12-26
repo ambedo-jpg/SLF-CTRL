@@ -53,6 +53,8 @@
   let fitLocks = { outer: false, top: false, bottom: false, shoes: false, acc: false };
   let fitPickerCat = '';
   let fitOccFilter = 'all';
+  let selectMode = false;
+  let selectedIds = new Set();
   const FIT_ORDER = ['outer', 'top', 'bottom', 'shoes', 'acc'];
 
   // ---- IndexedDB image storage (separate DB so backup DB stays untouched) ----
@@ -438,10 +440,10 @@
     </div>`;
   }
 
-  function renderCloset() {
+  function filteredClosetItems() {
     const items = wd().items;
     const ql = filters.q.trim().toLowerCase();
-    const list = items.filter(x => {
+    return items.filter(x => {
       if (filters.cat !== 'all' && !hasCat(x, filters.cat)) return false;
       if (filters.occ !== 'all' && x.occ !== filters.occ) return false;
       if (filters.sea !== 'all' && x.season !== filters.sea) return false;
@@ -449,6 +451,12 @@
       if (ql && !`${x.name} ${x.brand || ''} ${x.note || ''} ${itemCatsLabel(x)}`.toLowerCase().includes(ql)) return false;
       return true;
     });
+  }
+
+  function renderCloset() {
+    const items = wd().items;
+    const list = filteredClosetItems();
+    const selCount = selectedIds.size;
 
     const catChips = `<button type="button" class="wd-chip ${filters.cat === 'all' ? 'on' : ''}" data-act="wdcat" data-v="all">${E(T('wd_cat_all'))} <span class="num">${items.length}</span></button>` +
       CATS.map(c => {
@@ -456,8 +464,11 @@
         return `<button type="button" class="wd-chip ${filters.cat === c.id ? 'on' : ''}" data-act="wdcat" data-v="${c.id}">${c.icon} ${E(T(c.key))} <span class="num">${cnt}</span></button>`;
       }).join('');
 
-    const cards = list.map(x => `
-      <div class="card wd-card ${x.status === 'wash' ? 'is-wash' : ''}">
+    const cards = list.map(x => {
+      const sel = selectedIds.has(x.id);
+      return `
+      <div class="card wd-card ${x.status === 'wash' ? 'is-wash' : ''} ${selectMode ? 'is-selectable' : ''} ${sel ? 'is-selected' : ''}" ${selectMode ? `data-act="wdtoggle" data-id="${E(x.id)}"` : ''}>
+        ${selectMode ? `<span class="wd-sel-badge ${sel ? 'on' : ''}" aria-hidden="true">${sel ? '✓' : ''}</span>` : ''}
         ${imgSlotHtml(x)}
         <div class="wd-card-body">
           <div class="row sp" style="gap:6px;align-items:flex-start">
@@ -466,14 +477,29 @@
           </div>
           <div class="sub wd-meta">${E(itemCatsLabel(x))} · ${E(occLabel(x.occ))} · ${E(seaLabel(x.season))}${x.brand ? ' · ' + E(x.brand) : ''}</div>
           <div class="sub wd-meta num">${E(T('wd_worn_count', x.wearCount || 0))}${x.lastWorn ? ' · ' + E(T('wd_last_worn', x.lastWorn.slice(5))) : ''}</div>
-          <div class="wd-card-acts">
+          ${selectMode ? '' : `<div class="wd-card-acts">
             <button type="button" class="btn s wd-pill ${x.status === 'wash' ? 'warn' : ''}" data-act="wdstatus" data-id="${E(x.id)}">${E(x.status === 'wash' ? T('wd_st_wash') : T('wd_st_ready'))}</button>
             <button type="button" class="btn s icon-btn" data-act="wdwear" data-id="${E(x.id)}" title="${E(T('wd_mark_worn'))}">✓</button>
             <button type="button" class="btn s icon-btn" data-act="wdedit" data-id="${E(x.id)}" title="${E(T('edit'))}">✎</button>
             <button type="button" class="btn s icon-btn" data-act="wddel" data-id="${E(x.id)}" title="${E(T('del'))}">✕</button>
-          </div>
+          </div>`}
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
+
+    const bulkBar = selectMode ? `<div class="card wd-bulk-bar">
+      <div class="row sp" style="gap:8px;flex-wrap:wrap">
+        <b class="num">${E(T('wd_sel_count', selCount))}</b>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn s" data-act="wdselectall">${E(T('wd_sel_all'))}</button>
+          <button type="button" class="btn s" data-act="wdselectnone" ${selCount ? '' : 'disabled'}>${E(T('wd_sel_none'))}</button>
+          <button type="button" class="btn s" data-act="wdbulkstatus" data-v="ready" ${selCount ? '' : 'disabled'}>${E(T('wd_st_ready'))}</button>
+          <button type="button" class="btn s" data-act="wdbulkstatus" data-v="wash" ${selCount ? '' : 'disabled'}>${E(T('wd_st_wash'))}</button>
+          <button type="button" class="btn s" data-act="wdbulkwear" ${selCount ? '' : 'disabled'}>✓ +1</button>
+          <button type="button" class="btn s wd-danger" data-act="wdbulkdel" ${selCount ? '' : 'disabled'}>${E(T('del'))}</button>
+        </div>
+      </div>
+    </div>` : '';
 
     return `${formOpen ? renderForm() : ''}
       <div class="card wd-toolbar">
@@ -492,10 +518,12 @@
             <option value="ready" ${filters.status === 'ready' ? 'selected' : ''}>${E(T('wd_st_ready'))}</option>
             <option value="wash" ${filters.status === 'wash' ? 'selected' : ''}>${E(T('wd_st_wash'))}</option>
           </select>
+          ${items.length ? `<button type="button" class="btn s ${selectMode ? 'on' : ''}" data-act="wdselectmode">${E(selectMode ? T('wd_sel_done') : T('wd_sel_btn'))}</button>` : ''}
           <button type="button" class="btn p" data-act="wdopenadd">+ ${E(T('wd_add_item'))}</button>
         </div>
         <div class="wd-chips">${catChips}</div>
       </div>
+      ${bulkBar}
       ${list.length ? `<div class="wd-grid">${cards}</div>` : `<div class="card mute" style="text-align:center;padding:28px">${E(items.length ? T('wd_no_match') : T('wd_empty'))}</div>`}`;
   }
 
@@ -807,7 +835,52 @@
       };
     },
     on: {
-      wdsub: el => { subTab = el.dataset.v; fitPickerCat = ''; A.render(); return false; },
+      wdsub: el => { subTab = el.dataset.v; fitPickerCat = ''; selectMode = false; selectedIds.clear(); A.render(); return false; },
+      wdselectmode: () => { selectMode = !selectMode; if (!selectMode) selectedIds.clear(); A.render(); return false; },
+      wdtoggle: el => {
+        const id = el.dataset.id;
+        if (selectedIds.has(id)) selectedIds.delete(id);
+        else selectedIds.add(id);
+        A.render();
+        return false;
+      },
+      wdselectall: () => {
+        filteredClosetItems().forEach(x => selectedIds.add(x.id));
+        A.render();
+        return false;
+      },
+      wdselectnone: () => { selectedIds.clear(); A.render(); return false; },
+      wdbulkstatus: el => {
+        const st = el.dataset.v;
+        if (!selectedIds.size) return false;
+        wd().items.forEach(x => { if (selectedIds.has(x.id)) x.status = st; });
+        const n = selectedIds.size;
+        A.toast(T('wd_bulk_updated', n));
+      },
+      wdbulkwear: () => {
+        if (!selectedIds.size) return false;
+        const today = todayStr();
+        wd().items.forEach(x => {
+          if (selectedIds.has(x.id)) {
+            x.wearCount = (x.wearCount || 0) + 1;
+            x.lastWorn = today;
+          }
+        });
+        A.toast(T('wd_bulk_updated', selectedIds.size));
+      },
+      wdbulkdel: () => {
+        const n = selectedIds.size;
+        if (!n) return false;
+        if (!confirm(T('wd_bulk_del_confirm', n))) return false;
+        const ids = new Set(selectedIds);
+        wd().items = wd().items.filter(x => !ids.has(x.id));
+        wd().outfits.forEach(o => { o.itemIds = (o.itemIds || []).filter(i => !ids.has(i)); });
+        Object.keys(fitSlots).forEach(k => { if (ids.has(fitSlots[k])) fitSlots[k] = ''; });
+        ids.forEach(id => idbDelImg(id));
+        selectedIds.clear();
+        if (!wd().items.length) selectMode = false;
+        A.toast(T('wd_bulk_deleted', n));
+      },
       wdcat: el => { filters.cat = el.dataset.v; A.render(); return false; },
       wdopenadd: () => { resetForm(); formOpen = true; formCats = ['top']; A.render(); return false; },
       wdcancel: () => { resetForm(); A.render(); return false; },
