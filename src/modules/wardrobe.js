@@ -55,6 +55,10 @@
   let fitOccFilter = 'all';
   let selectMode = false;
   let selectedIds = new Set();
+  let bulkQueue = [];   // [{ tmpId, file, name, blob, previewUrl, status, cat, color, occ, season }]
+  let bulkBusy = false;
+  let bulkRunId = 0;
+  let bulkDef = { cat: 'top', color: 'black', occ: 'casual', season: 'all' };
   const FIT_ORDER = ['outer', 'top', 'bottom', 'shoes', 'acc'];
 
   // ---- IndexedDB image storage (separate DB so backup DB stays untouched) ----
@@ -453,6 +457,170 @@
     });
   }
 
+  function fileBaseName(file) {
+    const raw = (file && file.name ? file.name : '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    return raw || (A.lang() === 'en' ? 'New item' : 'Món mới');
+  }
+
+  function clearBulkQueue() {
+    bulkRunId++;
+    bulkBusy = false;
+    bulkQueue.forEach(it => { if (it.previewUrl && it.previewUrl.startsWith('blob:')) URL.revokeObjectURL(it.previewUrl); });
+    bulkQueue = [];
+  }
+
+  function updateBulkStatusUI(tmpId, text, previewUrl) {
+    const stEl = document.querySelector(`[data-bu-st="${tmpId}"]`);
+    if (stEl) stEl.textContent = text;
+    if (previewUrl) {
+      const imgEl = document.querySelector(`[data-bu-img="${tmpId}"]`);
+      if (imgEl) imgEl.src = previewUrl;
+    }
+    const saveBtn = document.getElementById('wd-bu-save');
+    if (saveBtn) saveBtn.disabled = bulkBusy || !bulkQueue.length;
+  }
+
+  async function processBulkFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+    if (!files.length) return;
+    formOpen = false;
+    const runId = ++bulkRunId;
+    const added = [];
+    for (const file of files) {
+      const tmpId = U.uid();
+      const entry = {
+        tmpId, file, name: fileBaseName(file),
+        blob: null, previewUrl: '', status: 'pending',
+        cat: bulkDef.cat, color: bulkDef.color, occ: bulkDef.occ, season: bulkDef.season
+      };
+      try {
+        const quick = await trimAndCompress(file, 640, false, true);
+        entry.blob = quick;
+        entry.previewUrl = URL.createObjectURL(quick);
+      } catch (e) {
+        entry.blob = file;
+        entry.previewUrl = URL.createObjectURL(file);
+      }
+      bulkQueue.push(entry);
+      added.push(entry);
+    }
+    A.render();
+
+    if (!autoBgEnabled) {
+      added.forEach(en => { en.status = 'done'; updateBulkStatusUI(en.tmpId, T('wd_bu_ready')); });
+      return;
+    }
+
+    bulkBusy = true;
+    const saveBtn = document.getElementById('wd-bu-save');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const lib = await loadBgLib();
+      const removeBackground = lib.removeBackground || (lib.default && lib.default.removeBackground) || lib.default;
+      if (typeof removeBackground !== 'function') throw new Error('removeBackground unavailable');
+
+      for (const en of added) {
+        if (runId !== bulkRunId) break;
+        if (!bulkQueue.includes(en)) continue;
+        en.status = 'processing';
+        updateBulkStatusUI(en.tmpId, T('wd_bu_cutting'));
+        try {
+          const cutout = await removeBackground(en.file, {
+            progress: (key, current, total) => {
+              if (runId !== bulkRunId) return;
+              if (key && key.includes('fetch') && total > 0) {
+                updateBulkStatusUI(en.tmpId, `${T('wd_bg_model_dl')} ${Math.round((current / total) * 100)}%`);
+              }
+            }
+          });
+          if (runId !== bulkRunId || !bulkQueue.includes(en)) break;
+          const finalBlob = await trimAndCompress(cutout, 640, true, true);
+          if (en.previewUrl && en.previewUrl.startsWith('blob:')) URL.revokeObjectURL(en.previewUrl);
+          en.blob = finalBlob;
+          en.previewUrl = URL.createObjectURL(finalBlob);
+          en.status = 'done';
+          updateBulkStatusUI(en.tmpId, T('wd_bu_done'), en.previewUrl);
+        } catch (err) {
+          console.warn('Bulk bg removal failed:', err);
+          en.status = 'fail';
+          updateBulkStatusUI(en.tmpId, T('wd_bu_fail'));
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to load bg lib for bulk:', err);
+      added.forEach(en => {
+        if (en.status === 'pending' || en.status === 'processing') {
+          en.status = 'fail';
+          updateBulkStatusUI(en.tmpId, T('wd_bu_fail'));
+        }
+      });
+    } finally {
+      if (runId === bulkRunId) {
+        bulkBusy = false;
+        const btn = document.getElementById('wd-bu-save');
+        if (btn) btn.disabled = !bulkQueue.length;
+      }
+    }
+  }
+
+  function renderBulkUpload() {
+    if (!bulkQueue.length) return '';
+    const rows = bulkQueue.map(it => {
+      const stTxt = it.status === 'processing' ? T('wd_bu_cutting')
+        : it.status === 'done' ? T('wd_bu_done')
+        : it.status === 'fail' ? T('wd_bu_fail')
+        : (autoBgEnabled ? T('wd_bu_wait') : T('wd_bu_ready'));
+      return `<div class="wd-bu-row">
+        <div class="wd-bu-thumb">
+          <img data-bu-img="${E(it.tmpId)}" src="${E(it.previewUrl)}" alt="">
+        </div>
+        <div class="wd-bu-fields">
+          <div class="row sp" style="gap:6px">
+            <input class="grow" data-bu-field="name" data-id="${E(it.tmpId)}" value="${E(it.name)}" placeholder="${E(T('wd_name_ph'))}">
+            <button type="button" class="btn s icon-btn" data-act="wdburm" data-id="${E(it.tmpId)}" title="${E(T('del'))}">×</button>
+          </div>
+          <div class="wd-bu-selects">
+            <select data-bu-field="cat" data-id="${E(it.tmpId)}">
+              ${CATS.map(c => `<option value="${c.id}" ${c.id === it.cat ? 'selected' : ''}>${c.icon} ${E(T(c.key))}</option>`).join('')}
+            </select>
+            <select data-bu-field="color" data-id="${E(it.tmpId)}">
+              ${COLORS.map(c => `<option value="${c.id}" ${c.id === it.color ? 'selected' : ''}>${E(colLabel(c.id))}</option>`).join('')}
+            </select>
+            <span class="sub wd-bu-st" data-bu-st="${E(it.tmpId)}">${E(stTxt)}</span>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `<div class="card wd-bu-card">
+      <div class="row sp" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+        <b style="font-size:15px">${E(T('wd_bu_title', bulkQueue.length))}</b>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <label class="wd-check" style="font-size:12px">
+            <input type="checkbox" id="wd-bu-auto-bg" ${autoBgEnabled ? 'checked' : ''}>
+            <span>${E(T('wd_auto_bg'))}</span>
+          </label>
+          <button type="button" class="btn s" data-act="wdbucancel">${E(T('wd_cancel'))}</button>
+        </div>
+      </div>
+      <div class="wd-bu-defaults">
+        <select id="wd-bu-def-cat">${CATS.map(c => `<option value="${c.id}" ${c.id === bulkDef.cat ? 'selected' : ''}>${c.icon} ${E(T(c.key))}</option>`).join('')}</select>
+        <select id="wd-bu-def-col">${COLORS.map(c => `<option value="${c.id}" ${c.id === bulkDef.color ? 'selected' : ''}>${E(colLabel(c.id))}</option>`).join('')}</select>
+        <select id="wd-bu-def-occ">${OCCS.map(o => `<option value="${o}" ${o === bulkDef.occ ? 'selected' : ''}>${E(occLabel(o))}</option>`).join('')}</select>
+        <select id="wd-bu-def-sea">${SEASONS.map(s => `<option value="${s}" ${s === bulkDef.season ? 'selected' : ''}>${E(seaLabel(s))}</option>`).join('')}</select>
+        <button type="button" class="btn s" data-act="wdbuapply">${E(T('wd_bu_apply_all'))}</button>
+      </div>
+      <div class="wd-bu-list">${rows}</div>
+      <div class="row sp" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+        <label class="btn s" style="cursor:pointer">
+          <input type="file" id="wd-bulk-more-in" accept="image/*" multiple hidden>
+          + ${E(T('wd_bu_add_more'))}
+        </label>
+        <button type="button" class="btn p" id="wd-bu-save" data-act="wdbusave" ${bulkBusy ? 'disabled' : ''}>${E(T('wd_bu_save_all', bulkQueue.length))}</button>
+      </div>
+    </div>`;
+  }
+
   function renderCloset() {
     const items = wd().items;
     const list = filteredClosetItems();
@@ -502,6 +670,7 @@
     </div>` : '';
 
     return `${formOpen ? renderForm() : ''}
+      ${renderBulkUpload()}
       <div class="card wd-toolbar">
         <div class="row sp" style="gap:8px;flex-wrap:wrap">
           <input id="wd-search" class="grow" placeholder="${E(T('wd_search_ph'))}" value="${E(filters.q)}" style="min-width:160px">
@@ -519,6 +688,10 @@
             <option value="wash" ${filters.status === 'wash' ? 'selected' : ''}>${E(T('wd_st_wash'))}</option>
           </select>
           ${items.length ? `<button type="button" class="btn s ${selectMode ? 'on' : ''}" data-act="wdselectmode">${E(selectMode ? T('wd_sel_done') : T('wd_sel_btn'))}</button>` : ''}
+          <label class="btn s" style="cursor:pointer">
+            <input type="file" id="wd-bulk-in" accept="image/*" multiple hidden>
+            ⇪ ${E(T('wd_bu_btn'))}
+          </label>
           <button type="button" class="btn p" data-act="wdopenadd">+ ${E(T('wd_add_item'))}</button>
         </div>
         <div class="wd-chips">${catChips}</div>
@@ -833,6 +1006,30 @@
         const file = e.target.files && e.target.files[0];
         if (file) processPhotoFile(file, autoBgEnabled);
       };
+      const bi = document.getElementById('wd-bulk-in');
+      if (bi) bi.onchange = e => { if (e.target.files && e.target.files.length) processBulkFiles(e.target.files); e.target.value = ''; };
+      const bmi = document.getElementById('wd-bulk-more-in');
+      if (bmi) bmi.onchange = e => { if (e.target.files && e.target.files.length) processBulkFiles(e.target.files); e.target.value = ''; };
+      const bab = document.getElementById('wd-bu-auto-bg');
+      if (bab) bab.onchange = e => { autoBgEnabled = e.target.checked; };
+      const dc = document.getElementById('wd-bu-def-cat');
+      if (dc) dc.onchange = e => { bulkDef.cat = e.target.value; };
+      const dco = document.getElementById('wd-bu-def-col');
+      if (dco) dco.onchange = e => { bulkDef.color = e.target.value; };
+      const docc = document.getElementById('wd-bu-def-occ');
+      if (docc) docc.onchange = e => { bulkDef.occ = e.target.value; };
+      const dsea = document.getElementById('wd-bu-def-sea');
+      if (dsea) dsea.onchange = e => { bulkDef.season = e.target.value; };
+      if (view) {
+        view.querySelectorAll('[data-bu-field]').forEach(el => {
+          const handler = e => {
+            const it = bulkQueue.find(x => x.tmpId === el.dataset.id);
+            if (it) it[el.dataset.buField] = e.target.value;
+          };
+          el.oninput = handler;
+          el.onchange = handler;
+        });
+      }
     },
     on: {
       wdsub: el => { subTab = el.dataset.v; fitPickerCat = ''; selectMode = false; selectedIds.clear(); A.render(); return false; },
@@ -880,6 +1077,48 @@
         selectedIds.clear();
         if (!wd().items.length) selectMode = false;
         A.toast(T('wd_bulk_deleted', n));
+      },
+      wdbucancel: () => { clearBulkQueue(); A.render(); return false; },
+      wdburm: el => {
+        const idx = bulkQueue.findIndex(x => x.tmpId === el.dataset.id);
+        if (idx >= 0) {
+          const [rm] = bulkQueue.splice(idx, 1);
+          if (rm.previewUrl && rm.previewUrl.startsWith('blob:')) URL.revokeObjectURL(rm.previewUrl);
+        }
+        A.render();
+        return false;
+      },
+      wdbuapply: () => {
+        bulkQueue.forEach(it => {
+          it.cat = bulkDef.cat;
+          it.color = bulkDef.color;
+          it.occ = bulkDef.occ;
+          it.season = bulkDef.season;
+        });
+        A.render();
+        return false;
+      },
+      wdbusave: async () => {
+        if (bulkBusy || !bulkQueue.length) return false;
+        const data = wd();
+        const saved = [];
+        for (const it of bulkQueue) {
+          const id = U.uid();
+          const name = (it.name || '').trim() || fileBaseName(it.file);
+          const cat = CAT_MAP[it.cat] ? it.cat : 'top';
+          data.items.unshift({
+            id, name, cat, cats: [cat], color: it.color || 'black', season: it.season || 'all',
+            occ: it.occ || 'casual', brand: '', status: 'ready', note: '',
+            wearCount: 0, lastWorn: '', createdAt: Date.now()
+          });
+          if (it.blob) await idbPutImg(id, it.blob);
+          saved.push(id);
+        }
+        clearBulkQueue();
+        A.save();
+        A.render();
+        A.toast(T('wd_bu_saved', saved.length));
+        return false;
       },
       wdcat: el => { filters.cat = el.dataset.v; A.render(); return false; },
       wdopenadd: () => { resetForm(); formOpen = true; formCats = ['top']; A.render(); return false; },
