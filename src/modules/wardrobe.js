@@ -42,6 +42,7 @@
   let filters = { q: '', cat: 'all', occ: 'all', sea: 'all', status: 'all' };
   let formOpen = false;
   let editId = '';
+  let formCats = ['top'];
   let pendingBlob = null;     // newly processed WebP blob waiting to save
   let pendingRawFile = null;  // raw File so user can re-run AI cutout
   let pendingPreviewUrl = '';
@@ -145,7 +146,7 @@
     });
   }
 
-  async function trimAndCompress(blob, maxDim = 640, trimAlpha = true) {
+  async function trimAndCompress(blob, maxDim = 640, trimAlpha = true, whiteBg = false) {
     const img = await blobToImage(blob);
     const sw = img.naturalWidth || img.width;
     const sh = img.naturalHeight || img.height;
@@ -184,10 +185,14 @@
     const out = document.createElement('canvas');
     out.width = dw; out.height = dh;
     const octx = out.getContext('2d');
+    if (whiteBg) {
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, dw, dh);
+    }
     octx.drawImage(tmp, sx, sy, cw, ch, 0, 0, dw, dh);
 
     return new Promise(res => {
-      out.toBlob(b => res(b || blob), 'image/webp', 0.84);
+      out.toBlob(b => res(b || blob), 'image/webp', 0.88);
     });
   }
 
@@ -216,7 +221,7 @@
     pendingRawFile = file;
     // Show immediate compressed preview first so user gets instant feedback
     try {
-      const quick = await trimAndCompress(file, 640, false);
+      const quick = await trimAndCompress(file, 640, false, true);
       pendingBlob = quick;
       setPreviewUrl(URL.createObjectURL(quick));
     } catch (e) {}
@@ -241,7 +246,7 @@
           }
         }
       });
-      const finalBlob = await trimAndCompress(cutout, 640, true);
+      const finalBlob = await trimAndCompress(cutout, 640, true, true);
       pendingBlob = finalBlob;
       setPreviewUrl(URL.createObjectURL(finalBlob));
       setStatusUI(T('wd_bg_done'), false);
@@ -258,7 +263,16 @@
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
+  const itemCats = x => {
+    if (x && Array.isArray(x.cats) && x.cats.length) {
+      const clean = [...new Set(x.cats.filter(c => CAT_MAP[c]))];
+      if (clean.length) return clean;
+    }
+    return (x && x.cat && CAT_MAP[x.cat]) ? [x.cat] : ['top'];
+  };
+  const hasCat = (x, id) => itemCats(x).includes(id);
   const catLabel = id => T((CAT_MAP[id] || CATS[0]).key);
+  const itemCatsLabel = x => itemCats(x).map(catLabel).join(', ');
   const colLabel = id => T('wd_col_' + (COL_MAP[id] ? id : 'other'));
   const seaLabel = id => T('wd_sea_' + id);
   const occLabel = id => T('wd_occ_' + id);
@@ -294,14 +308,14 @@
   function analyzeGaps() {
     const items = wd().items;
     const byCat = { top: [], outer: [], bottom: [], shoes: [], acc: [] };
-    items.forEach(x => { (byCat[x.cat] || byCat.top).push(x); });
+    items.forEach(x => { itemCats(x).forEach(cid => { (byCat[cid] || byCat.top).push(x); }); });
     const has = fn => items.some(fn);
 
     const checks = [
-      { ok: has(x => x.cat === 'top' && x.color === 'white'), labelVi: 'Áo thun / sơ mi trắng trơn', labelEn: 'Plain white tee or shirt', cat: 'top', color: 'white', whyVi: 'Món cơ bản phối được gần như mọi quần', whyEn: 'Pairs with nearly every bottom' },
-      { ok: has(x => x.cat === 'top' && x.color === 'black'), labelVi: 'Áo thun / polo đen basic', labelEn: 'Basic black tee or polo', cat: 'top', color: 'black', whyVi: 'Dễ mặc, sạch sẽ, hợp cả đi học & đi chơi', whyEn: 'Versatile for daily & casual looks' },
+      { ok: has(x => hasCat(x, 'top') && x.color === 'white'), labelVi: 'Áo thun / sơ mi trắng trơn', labelEn: 'Plain white tee or shirt', cat: 'top', color: 'white', whyVi: 'Món cơ bản phối được gần như mọi quần', whyEn: 'Pairs with nearly every bottom' },
+      { ok: has(x => hasCat(x, 'top') && x.color === 'black'), labelVi: 'Áo thun / polo đen basic', labelEn: 'Basic black tee or polo', cat: 'top', color: 'black', whyVi: 'Dễ mặc, sạch sẽ, hợp cả đi học & đi chơi', whyEn: 'Versatile for daily & casual looks' },
       { ok: byCat.top.length >= 4, labelVi: 'Tối thiểu 4 áo để xoay vòng trong tuần', labelEn: 'At least 4 tops for weekly rotation', cat: 'top', color: 'gray', whyVi: 'Giảm áp lực giặt giũ, đa dạng outfit', whyEn: 'Easier rotation between laundry days' },
-      { ok: has(x => x.cat === 'bottom' && isNeutral(x.color)), labelVi: 'Quần dài màu trung tính (đen/navy/be)', labelEn: 'Neutral trousers/jeans (black/navy/beige)', cat: 'bottom', color: 'black', whyVi: 'Nền tảng cho mọi set đồ đi học/làm', whyEn: 'Foundation for most outfits' },
+      { ok: has(x => hasCat(x, 'bottom') && isNeutral(x.color)), labelVi: 'Quần dài màu trung tính (đen/navy/be)', labelEn: 'Neutral trousers/jeans (black/navy/beige)', cat: 'bottom', color: 'black', whyVi: 'Nền tảng cho mọi set đồ đi học/làm', whyEn: 'Foundation for most outfits' },
       { ok: byCat.bottom.length >= 2, labelVi: 'Ít nhất 2 quần khác màu để đổi gió', labelEn: 'At least 2 bottoms in different colors', cat: 'bottom', color: 'beige', whyVi: 'Tăng gấp đôi số cách phối với số áo sẵn có', whyEn: 'Doubles combos with existing tops' },
       { ok: byCat.outer.length >= 1, labelVi: '1 áo khoác ngoài trung tính (jacket/cardigan)', labelEn: '1 neutral outer layer (jacket/cardigan)', cat: 'outer', color: 'navy', whyVi: 'Tạo layer đẹp & dùng được khi trời mát/mưa', whyEn: 'Adds layering & cool-weather utility' },
       { ok: byCat.shoes.length >= 1, labelVi: '1 đôi giày basic hằng ngày (sneaker trắng/đen)', labelEn: '1 everyday sneaker (white/black)', cat: 'shoes', color: 'white', whyVi: 'Hoàn thiện 80% outfit thường ngày', whyEn: 'Completes most everyday outfits' },
@@ -338,7 +352,7 @@
       ''
     ];
     CATS.forEach(c => {
-      const list = data.items.filter(x => x.cat === c.id);
+      const list = data.items.filter(x => hasCat(x, c.id));
       if (!list.length) return;
       lines.push(`### ${T(c.key)} (${list.length})`);
       list.forEach(x => {
@@ -360,11 +374,11 @@
   // ---- Views ----
   function renderForm() {
     const item = editId ? wd().items.find(x => x.id === editId) : null;
-    const curCat = item ? item.cat : 'top';
     const curCol = item ? item.color : 'black';
     const curSea = item ? item.season : 'all';
     const curOcc = item ? item.occ : 'casual';
     const curStatus = item ? item.status : 'ready';
+    const isEn = A.lang() === 'en';
 
     return `<div class="card wd-form-card">
       <div class="row sp" style="margin-bottom:10px">
@@ -394,21 +408,24 @@
         </div>
         <div class="wd-fields-col">
           <input name="name" placeholder="${E(T('wd_name_ph'))}" value="${E(item ? item.name : '')}" required>
+          <div>
+            <div class="sub" style="margin-bottom:5px">${E(isEn ? 'Tags / categories (pick 1 or more)' : 'Tag danh mục (chọn được nhiều tag, vd: Áo + Áo khoác)')}</div>
+            <div class="wd-chips" id="wd-form-cats">
+              ${CATS.map(c => `<button type="button" class="wd-chip ${formCats.includes(c.id) ? 'on' : ''}" data-act="wdformcat" data-v="${c.id}">${c.icon} ${E(T(c.key))}</button>`).join('')}
+            </div>
+          </div>
           <div class="wd-2col">
-            <select name="cat">${CATS.map(c => `<option value="${c.id}" ${c.id === curCat ? 'selected' : ''}>${c.icon} ${E(T(c.key))}</option>`).join('')}</select>
             <select name="color">${COLORS.map(c => `<option value="${c.id}" ${c.id === curCol ? 'selected' : ''}>${E(colLabel(c.id))}</option>`).join('')}</select>
-          </div>
-          <div class="wd-2col">
-            <select name="season">${SEASONS.map(s => `<option value="${s}" ${s === curSea ? 'selected' : ''}>${E(seaLabel(s))}</option>`).join('')}</select>
-            <select name="occ">${OCCS.map(o => `<option value="${o}" ${o === curOcc ? 'selected' : ''}>${E(occLabel(o))}</option>`).join('')}</select>
-          </div>
-          <div class="wd-2col">
-            <input name="brand" placeholder="${E(T('wd_brand_ph'))}" value="${E(item ? (item.brand || '') : '')}">
             <select name="status">
               <option value="ready" ${curStatus === 'ready' ? 'selected' : ''}>${E(T('wd_st_ready'))}</option>
               <option value="wash" ${curStatus === 'wash' ? 'selected' : ''}>${E(T('wd_st_wash'))}</option>
             </select>
           </div>
+          <div class="wd-2col">
+            <select name="season">${SEASONS.map(s => `<option value="${s}" ${s === curSea ? 'selected' : ''}>${E(seaLabel(s))}</option>`).join('')}</select>
+            <select name="occ">${OCCS.map(o => `<option value="${o}" ${o === curOcc ? 'selected' : ''}>${E(occLabel(o))}</option>`).join('')}</select>
+          </div>
+          <input name="brand" placeholder="${E(T('wd_brand_ph'))}" value="${E(item ? (item.brand || '') : '')}">
           <input name="note" placeholder="${E(T('wd_note_ph'))}" value="${E(item ? (item.note || '') : '')}">
           <div class="row" style="gap:8px;justify-content:flex-end;margin-top:4px">
             <button type="button" class="btn s" data-act="wdcancel">${E(T('wd_cancel'))}</button>
@@ -423,17 +440,17 @@
     const items = wd().items;
     const ql = filters.q.trim().toLowerCase();
     const list = items.filter(x => {
-      if (filters.cat !== 'all' && x.cat !== filters.cat) return false;
+      if (filters.cat !== 'all' && !hasCat(x, filters.cat)) return false;
       if (filters.occ !== 'all' && x.occ !== filters.occ) return false;
       if (filters.sea !== 'all' && x.season !== filters.sea) return false;
       if (filters.status !== 'all' && x.status !== filters.status) return false;
-      if (ql && !`${x.name} ${x.brand || ''} ${x.note || ''}`.toLowerCase().includes(ql)) return false;
+      if (ql && !`${x.name} ${x.brand || ''} ${x.note || ''} ${itemCatsLabel(x)}`.toLowerCase().includes(ql)) return false;
       return true;
     });
 
     const catChips = `<button type="button" class="wd-chip ${filters.cat === 'all' ? 'on' : ''}" data-act="wdcat" data-v="all">${E(T('wd_cat_all'))} <span class="num">${items.length}</span></button>` +
       CATS.map(c => {
-        const cnt = items.filter(x => x.cat === c.id).length;
+        const cnt = items.filter(x => hasCat(x, c.id)).length;
         return `<button type="button" class="wd-chip ${filters.cat === c.id ? 'on' : ''}" data-act="wdcat" data-v="${c.id}">${c.icon} ${E(T(c.key))} <span class="num">${cnt}</span></button>`;
       }).join('');
 
@@ -445,7 +462,7 @@
             <b class="wd-name">${E(x.name)}</b>
             <span class="wd-swatch" title="${E(colLabel(x.color))}" style="${swatchStyle(x.color)}"></span>
           </div>
-          <div class="sub wd-meta">${E(catLabel(x.cat))} · ${E(occLabel(x.occ))} · ${E(seaLabel(x.season))}${x.brand ? ' · ' + E(x.brand) : ''}</div>
+          <div class="sub wd-meta">${E(itemCatsLabel(x))} · ${E(occLabel(x.occ))} · ${E(seaLabel(x.season))}${x.brand ? ' · ' + E(x.brand) : ''}</div>
           <div class="sub wd-meta num">${E(T('wd_worn_count', x.wearCount || 0))}${x.lastWorn ? ' · ' + E(T('wd_last_worn', x.lastWorn.slice(5))) : ''}</div>
           <div class="wd-card-acts">
             <button type="button" class="btn s wd-pill ${x.status === 'wash' ? 'warn' : ''}" data-act="wdstatus" data-id="${E(x.id)}">${E(x.status === 'wash' ? T('wd_st_wash') : T('wd_st_ready'))}</button>
@@ -501,7 +518,7 @@
 
     let pickerHtml = '';
     if (fitPickerCat) {
-      const pool = items.filter(x => x.cat === fitPickerCat);
+      const pool = items.filter(x => hasCat(x, fitPickerCat));
       pickerHtml = `<div class="card wd-picker">
         <div class="row sp" style="margin-bottom:8px">
           <b>${E(T('wd_fit_pick_for', catLabel(fitPickerCat)))}</b>
@@ -631,7 +648,7 @@
       <div class="row" style="gap:8px;min-width:0">
         <span class="wd-swatch" style="${swatchStyle(it.color)}"></span>
         <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(it.name)}</b>
-        <span class="sub">${E(catLabel(it.cat))}</span>
+        <span class="sub">${E(itemCatsLabel(it))}</span>
       </div>
       <span class="pct-pill num">${E(isEn ? `${it.wearCount || 0} wears` : `${it.wearCount || 0} lần`)}</span>
     </div>`).join('') : `<div class="sub">${E(T('wd_empty'))}</div>`;
@@ -680,6 +697,7 @@
   function resetForm() {
     formOpen = false;
     editId = '';
+    formCats = ['top'];
     pendingBlob = null;
     pendingRawFile = null;
     bgStatusText = '';
@@ -738,24 +756,49 @@
     on: {
       wdsub: el => { subTab = el.dataset.v; fitPickerCat = ''; A.render(); return false; },
       wdcat: el => { filters.cat = el.dataset.v; A.render(); return false; },
-      wdopenadd: () => { resetForm(); formOpen = true; A.render(); return false; },
+      wdopenadd: () => { resetForm(); formOpen = true; formCats = ['top']; A.render(); return false; },
       wdcancel: () => { resetForm(); A.render(); return false; },
-      wdedit: el => { resetForm(); editId = el.dataset.id; formOpen = true; A.render(); return false; },
+      wdedit: el => {
+        resetForm();
+        editId = el.dataset.id;
+        const it = wd().items.find(x => x.id === editId);
+        formCats = it ? itemCats(it).slice() : ['top'];
+        formOpen = true;
+        A.render();
+        return false;
+      },
+      wdformcat: el => {
+        const c = el.dataset.v;
+        const i = formCats.indexOf(c);
+        if (i >= 0) {
+          if (formCats.length <= 1) {
+            A.toast(A.lang() === 'en' ? 'Keep at least 1 tag' : 'Chọn ít nhất 1 tag danh mục');
+            return false;
+          }
+          formCats.splice(i, 1);
+        } else {
+          formCats.push(c);
+        }
+        el.classList.toggle('on', formCats.includes(c));
+        return false;
+      },
       wdrerunbg: () => { if (pendingRawFile && !bgBusy) processPhotoFile(pendingRawFile, true); return false; },
       wdsave: async d => {
         const name = (d.name || '').trim();
         if (!name) return false;
+        const cats = formCats.length ? formCats.slice() : ['top'];
+        const primaryCat = cats[0];
         const data = wd();
         let id = d.id;
         if (id) {
           const it = data.items.find(x => x.id === id);
           if (!it) return false;
-          it.name = name; it.cat = d.cat; it.color = d.color; it.season = d.season;
+          it.name = name; it.cat = primaryCat; it.cats = cats; it.color = d.color; it.season = d.season;
           it.occ = d.occ; it.brand = (d.brand || '').trim(); it.status = d.status; it.note = (d.note || '').trim();
         } else {
           id = U.uid();
           data.items.unshift({
-            id, name, cat: d.cat, color: d.color, season: d.season, occ: d.occ,
+            id, name, cat: primaryCat, cats, color: d.color, season: d.season, occ: d.occ,
             brand: (d.brand || '').trim(), status: d.status || 'ready', note: (d.note || '').trim(),
             wearCount: 0, lastWorn: '', createdAt: Date.now()
           });
@@ -797,7 +840,7 @@
       wdfitshuffle: () => {
         const items = wd().items.filter(x => x.status !== 'wash' && (fitOccFilter === 'all' || x.occ === fitOccFilter));
         const pick = cat => {
-          const pool = items.filter(x => x.cat === cat);
+          const pool = items.filter(x => hasCat(x, cat));
           return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : '';
         };
         fitSlots.top = pick('top');
@@ -822,7 +865,9 @@
         fitSlots = { outer: '', top: '', bottom: '', shoes: '', acc: '' };
         (o.itemIds || []).forEach(id => {
           const it = wd().items.find(x => x.id === id);
-          if (it) fitSlots[it.cat] = it.id;
+          if (!it) return;
+          const slot = itemCats(it).find(c => !fitSlots[c]) || it.cat;
+          if (slot) fitSlots[slot] = it.id;
         });
         A.render();
         return false;
