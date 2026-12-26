@@ -2,7 +2,38 @@
   const U = A.util, S = () => A.state, E = U.esc, T = A.t;
   const DEFAULT_ORDER = ['finance', 'gym', 'books', 'schedule', 'timesheet', 'goals', 'quote', 'music'];
   let customizing = false;
+  let quoteModal = false;
   let dragId = '';
+
+  const DEFAULT_QUOTES = [
+    { text: 'Đọc một chút mỗi ngày, đi rất xa sau một năm.', src: 'Ambedo' },
+    { text: 'Kỷ luật không phải là gò bó bản thân, mà là giữ lời hứa với chính mình.', src: 'Khuyết danh' },
+    { text: 'Chúng ta là những gì chúng ta lặp lại mỗi ngày. Sự xuất sắc không phải hành động, mà là thói quen.', src: 'Will Durant' },
+    { text: 'Đừng chờ có cảm hứng mới làm. Làm rồi cảm hứng sẽ tự đến.', src: 'Khuyết danh' },
+    { text: 'Mỗi ngày tiến bộ 1%, sau một năm bạn sẽ tốt hơn gấp 37 lần.', src: 'James Clear' },
+    { text: 'Hành trình vạn dặm bắt đầu từ một bước chân.', src: 'Lão Tử' },
+    { text: 'Thời điểm tốt nhất để trồng một cái cây là 20 năm trước. Thời điểm tốt thứ hai là ngay bây giờ.', src: 'Ngạn ngữ' },
+    { text: 'Bạn không kiểm soát được gió, nhưng bạn có thể chỉnh lại cánh buồm.', src: 'Khuyết danh' },
+    { text: 'Tập trung vào việc bạn có thể kiểm soát, buông bỏ những gì nằm ngoài tầm tay.', src: 'Epictetus' },
+    { text: 'Chậm mà chắc vẫn nhanh hơn đứng yên chờ hoàn hảo.', src: 'Khuyết danh' },
+    { text: 'Làm ít đi nhưng làm cho tới. Sự đơn giản là đỉnh cao của sự tinh tế.', src: 'Leonardo da Vinci' },
+    { text: 'Sự tự tin không đến từ việc luôn đúng, mà từ việc không sợ sai.', src: 'Peter T. McIntyre' },
+    { text: 'Hôm nay hãy làm điều mà bản thân tương lai sẽ cảm ơn bạn.', src: 'Khuyết danh' },
+    { text: 'Sống chậm lại một nhịp để nhìn rõ điều gì thật sự quan trọng.', src: 'Ambedo' },
+    { text: 'Chất lượng cuộc sống phụ thuộc vào chất lượng những câu hỏi bạn đặt cho chính mình.', src: 'Tony Robbins' },
+    { text: 'Khó khăn không làm bạn yếu đi; cách bạn đối diện với nó mới quyết định bạn mạnh đến đâu.', src: 'Khuyết danh' },
+    { text: 'Bắt đầu ở nơi bạn đứng, dùng những gì bạn có, làm những gì bạn có thể.', src: 'Arthur Ashe' },
+    { text: 'Một giờ tập trung sâu có giá trị hơn cả ngày làm việc phân tâm.', src: 'Cal Newport' }
+  ];
+
+  const qPrefs = () => {
+    const s = S();
+    if (!Array.isArray(s.customQuotes)) s.customQuotes = [];
+    if (!s.quotePrefs || typeof s.quotePrefs !== 'object') s.quotePrefs = { source: 'all', offset: 0 };
+    if (!['all', 'custom', 'builtin'].includes(s.quotePrefs.source)) s.quotePrefs.source = 'all';
+    if (typeof s.quotePrefs.offset !== 'number') s.quotePrefs.offset = 0;
+    return s.quotePrefs;
+  };
 
   const hp = () => {
     const s = S();
@@ -64,18 +95,86 @@
       <div class="heat-legend">${E(T('home_less'))} <i></i><i style="background:color-mix(in srgb,var(--acc) 30%,var(--line))"></i><i style="background:color-mix(in srgb,var(--acc) 55%,var(--line))"></i><i style="background:color-mix(in srgb,var(--acc) 78%,var(--line))"></i><i style="background:var(--acc)"></i> ${E(T('home_more'))}</div>`;
   }
 
-  function pickQuote() {
-    const s = S();
-    const pool = [];
+  function quotePool() {
+    const s = S(), qp = qPrefs();
+    const custom = (s.customQuotes || []).map(q => ({ text: q.text, src: q.src || L('Tự nhập', 'Custom'), id: q.id, custom: true }));
+    const highlights = [];
     const books = (s.books && Array.isArray(s.books.items)) ? s.books.items : [];
     books.forEach(b => (b.highlights || []).forEach(h => {
-      if (h && h.text) pool.push({ text: h.text, src: b.title + (h.page ? ` · p.${h.page}` : '') });
+      if (h && h.text) highlights.push({ text: h.text, src: b.title + (h.page ? ` · p.${h.page}` : '') });
     }));
-    if (!pool.length) {
-      return { text: L('Đọc một chút mỗi ngày, đi rất xa sau một năm.', 'Read a little each day, go very far in a year.'), src: 'Ambedo' };
-    }
+    let pool = [];
+    if (qp.source === 'custom') pool = custom;
+    else if (qp.source === 'builtin') pool = DEFAULT_QUOTES.slice();
+    else pool = custom.concat(DEFAULT_QUOTES, highlights);
+    return pool.length ? pool : DEFAULT_QUOTES.slice();
+  }
+
+  function pickQuote() {
+    const pool = quotePool();
+    const qp = qPrefs();
     const daySeed = Number(U.today().replace(/-/g, '')) || 1;
-    return pool[daySeed % pool.length];
+    const idx = Math.abs(daySeed + (qp.offset || 0)) % pool.length;
+    return pool[idx];
+  }
+
+  function renderQuoteModal() {
+    const s = S(), qp = qPrefs();
+    const q = pickQuote();
+    const custom = s.customQuotes || [];
+    const hlCount = ((s.books && Array.isArray(s.books.items)) ? s.books.items : []).reduce((a, b) => a + ((b.highlights || []).length), 0);
+    return `<div class="gc-backdrop" data-act="qmodal_bg">
+      <div class="card gc-modal gc-set-modal">
+        <div class="row sp" style="margin-bottom:10px">
+          <h2 style="margin:0">✨ ${E(L('Quote of the Day', 'Quote of the Day'))}</h2>
+          <button type="button" class="btn s icon-btn" data-act="qmodal_close" aria-label="Close">✕</button>
+        </div>
+
+        <div class="home-qbox">
+          <div class="home-qbox-txt">"${E(q.text)}"</div>
+          <div class="row sp" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+            <span class="sub">— ${E(q.src || 'Ambedo')}</span>
+            <div class="row" style="gap:6px">
+              <button type="button" class="btn s" data-act="qnext">🔀 ${E(L('Đổi câu khác', 'Next quote'))}</button>
+              ${qp.offset ? `<button type="button" class="btn s" data-act="qauto">↺ ${E(L('Theo ngày', 'Auto daily'))}</button>` : ''}
+            </div>
+          </div>
+        </div>
+
+        <form data-form="qadd" style="margin-top:12px">
+          <div class="sub" style="margin-bottom:5px"><b>${E(L('Thêm quote mới', 'Add a quote'))}</b></div>
+          <textarea name="text" rows="2" style="width:100%;margin-bottom:6px" placeholder="${E(L('Nhập câu nói truyền cảm hứng…', 'Write an inspiring quote…'))}" required></textarea>
+          <div class="row" style="gap:6px">
+            <input class="grow" name="src" placeholder="${E(L('Tác giả / nguồn (tùy chọn)', 'Author / source (optional)'))}">
+            <button class="btn p s">+ ${E(L('Thêm', 'Add'))}</button>
+          </div>
+        </form>
+
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+          <div class="row sp" style="gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <span class="sub"><b>${E(L('Nguồn hiển thị qua ngày', 'Daily rotation source'))}</b></span>
+            <select data-chg="qsource" style="height:30px;font-size:12px">
+              <option value="all" ${qp.source === 'all' ? 'selected' : ''}>${E(L(`Tất cả (${custom.length} tự nhập + ${DEFAULT_QUOTES.length} có sẵn${hlCount ? ' + ' + hlCount + ' sách' : ''})`, `All (${custom.length} custom + ${DEFAULT_QUOTES.length} built-in${hlCount ? ' + ' + hlCount + ' book' : ''})`))}</option>
+              <option value="custom" ${qp.source === 'custom' ? 'selected' : ''}>${E(L(`Chỉ quote tự nhập (${custom.length})`, `Custom only (${custom.length})`))}</option>
+              <option value="builtin" ${qp.source === 'builtin' ? 'selected' : ''}>${E(L(`Chỉ quote có sẵn (${DEFAULT_QUOTES.length})`, `Built-in only (${DEFAULT_QUOTES.length})`))}</option>
+            </select>
+          </div>
+
+          <div class="sub" style="margin-bottom:5px"><b>${E(L(`Quote bạn đã thêm (${custom.length})`, `Your quotes (${custom.length})`))}</b></div>
+          <div class="home-qlist">
+            ${custom.length ? custom.slice().reverse().map(item => `
+              <div class="home-qitem row sp">
+                <div style="min-width:0;flex:1">
+                  <div>"${E(item.text)}"</div>
+                  ${item.src ? `<div class="sub">— ${E(item.src)}</div>` : ''}
+                </div>
+                <button type="button" class="btn s icon-btn danger" data-act="qdel" data-id="${E(item.id)}" aria-label="${E(L('Xóa', 'Delete'))}">✕</button>
+              </div>
+            `).join('') : `<div class="sub" style="padding:6px 0">${E(L('Chưa có quote tự nhập. Hiện app đang tự xoay vòng bộ quote có sẵn mỗi ngày.', 'No custom quotes yet. Rotating built-in quotes daily.'))}</div>`}
+          </div>
+        </div>
+      </div>
+    </div>`;
   }
 
   function todayScheduleCount(t) {
@@ -148,10 +247,13 @@
     if (id === 'quote') {
       const q = pickQuote();
       return `
-        <div class="card home-wcard home-quote ${customizing ? 'is-edit' : ''}" data-go="books" data-wid="quote" ${customizing ? 'draggable="true"' : 'tabindex="0" role="link"'}>
-          <div class="sub">✨ ${E(L('Trích dẫn', 'Quote'))}</div>
-          <div class="home-quote-txt">"${E(q.text.slice(0, 120))}${q.text.length > 120 ? '…' : ''}"</div>
-          <div class="sub">— ${E(q.src)}</div>
+        <div class="card home-wcard home-quote ${customizing ? 'is-edit' : ''}" data-act="qmodal_open" data-wid="quote" ${customizing ? 'draggable="true"' : 'tabindex="0" role="button"'}>
+          <div class="row sp home-whead">
+            <div class="sub">✨ ${E(L('Quote of the Day', 'Quote of the Day'))}</div>
+            <button type="button" class="home-mini-pill" data-act="qnext" title="${E(L('Đổi câu khác', 'Next quote'))}" aria-label="${E(L('Đổi câu khác', 'Next quote'))}">↻</button>
+          </div>
+          <div class="home-quote-txt">"${E(q.text.slice(0, 140))}${q.text.length > 140 ? '…' : ''}"</div>
+          <div class="row sp sub" style="gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">— ${E(q.src)}</span><span style="opacity:0.75;flex-shrink:0">✎</span></div>
         </div>`;
     }
     if (id === 'music') {
@@ -287,7 +389,7 @@
       return `${banner}${customPanel}${heroHtml}${focusHtml}${quickHtml}${chartsHtml}
       <div class="grid g3 mini-cards home-wgrid" id="home-wgrid">
         ${widgets}
-      </div>`;
+      </div>${quoteModal ? renderQuoteModal() : ''}`;
     },
     after() {
       const grid = document.getElementById('home-wgrid');
@@ -361,6 +463,43 @@
           label: en ? 'Undo' : 'Hoàn tác',
           run: () => { g.completed = false; A.save(); A.render(); }
         });
+      },
+      qmodal_open: (el, e) => {
+        if (customizing) return false;
+        if (e && e.target.closest('[data-act="qnext"]')) return false;
+        quoteModal = true; A.render(); return false;
+      },
+      qmodal_close: () => { quoteModal = false; A.render(); return false; },
+      qmodal_bg: (el, e) => { if (e && e.target === el) { quoteModal = false; A.render(); } return false; },
+      qnext: (el, e) => {
+        if (e) e.stopPropagation();
+        const qp = qPrefs();
+        qp.offset = (qp.offset || 0) + 1;
+        A.save(); A.render(); return false;
+      },
+      qauto: () => {
+        const qp = qPrefs();
+        qp.offset = 0;
+        A.save(); A.render(); return false;
+      },
+      qsource: el => {
+        const qp = qPrefs();
+        qp.source = el.value;
+        qp.offset = 0;
+        A.save(); A.render(); return false;
+      },
+      qadd: d => {
+        const text = (d.text || '').trim();
+        if (!text) return false;
+        const src = (d.src || '').trim();
+        S().customQuotes = Array.isArray(S().customQuotes) ? S().customQuotes : [];
+        S().customQuotes.push({ id: 'q_' + U.uid(), text, src });
+        A.toast(L('Đã thêm quote mới', 'Quote added'));
+      },
+      qdel: el => {
+        const s = S();
+        s.customQuotes = (s.customQuotes || []).filter(x => x.id !== el.dataset.id);
+        A.toast(L('Đã xóa quote', 'Quote deleted'));
       }
     },
     updateWaterUI() {

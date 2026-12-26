@@ -1,0 +1,621 @@
+// People / Important Contacts & Relationships module for Ambedo
+(function (A) {
+  const U = A.util, S = () => A.state, E = U.esc;
+
+  const AVATAR_COLORS = [
+    '#ea580c', '#2563eb', '#059669', '#d97706', '#7c3aed',
+    '#db2777', '#0891b2', '#4f46e5', '#0d9488', '#dc2626',
+    '#65a30d', '#475569'
+  ];
+
+  const GROUPS = [
+    { id: 'family', icon: '🏡', vi: 'Gia đình', en: 'Family', color: '#ea580c' },
+    { id: 'partner', icon: '💗', vi: 'Người yêu', en: 'Partner', color: '#db2777' },
+    { id: 'friend', icon: '🤝', vi: 'Bạn thân', en: 'Close friends', color: '#2563eb' },
+    { id: 'work', icon: '💼', vi: 'Công việc', en: 'Work', color: '#0891b2' },
+    { id: 'mentor', icon: '🎓', vi: 'Mentor', en: 'Mentor', color: '#7c3aed' },
+    { id: 'other', icon: '🌿', vi: 'Khác', en: 'Other', color: '#64748b' }
+  ];
+
+  const INT_TYPES = [
+    { id: 'meet', icon: '☕', vi: 'Gặp mặt', en: 'Meetup' },
+    { id: 'call', icon: '📞', vi: 'Gọi điện', en: 'Call' },
+    { id: 'msg', icon: '💬', vi: 'Nhắn tin', en: 'Message' },
+    { id: 'gift', icon: '🎁', vi: 'Tặng quà', en: 'Gift' }
+  ];
+
+  const L = (vi, en) => (A.lang && A.lang() === 'en') ? en : vi;
+  const gMeta = id => GROUPS.find(g => g.id === id) || GROUPS[GROUPS.length - 1];
+  const intMeta = id => INT_TYPES.find(t => t.id === id) || INT_TYPES[0];
+
+  function ensurePeople() {
+    const s = S();
+    if (!Array.isArray(s.people)) s.people = [];
+    return s.people;
+  }
+
+  function initials(name) {
+    const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function parseDate(ds) {
+    return new Date(ds + 'T00:00:00');
+  }
+
+  function daysSince(ds) {
+    if (!ds) return null;
+    const today = parseDate(U.today());
+    const d = parseDate(ds);
+    if (isNaN(d.getTime())) return null;
+    return Math.round((today - d) / 86400000);
+  }
+
+  // Supports YYYY-MM-DD or MM-DD
+  function birthdayInfo(bday) {
+    const raw = String(bday || '').trim();
+    if (!raw) return null;
+    let y = 0, m = 0, d = 0;
+    const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    const short = /^(\d{2})-(\d{2})$/.exec(raw);
+    if (full) { y = Number(full[1]); m = Number(full[2]); d = Number(full[3]); }
+    else if (short) { m = Number(short[1]); d = Number(short[2]); }
+    else return null;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+
+    const now = parseDate(U.today());
+    let next = new Date(now.getFullYear(), m - 1, d);
+    if (next < now) next = new Date(now.getFullYear() + 1, m - 1, d);
+    const daysLeft = Math.round((next - now) / 86400000);
+    const age = y ? (next.getFullYear() - y) : null;
+    const label = `${U.pad(d)}/${U.pad(m)}${y ? '/' + y : ''}`;
+    return { daysLeft, age, label, mmdd: `${U.pad(m)}-${U.pad(d)}`, isToday: daysLeft === 0, soon: daysLeft <= 30, verySoon: daysLeft <= 7 };
+  }
+
+  function contactStatus(p) {
+    const ago = daysSince(p.lastContact);
+    const target = Number(p.targetDays) || 0;
+    if (ago === null) return { state: 'none', ago: null, overdue: target > 0, label: L('Chưa ghi nhận', 'No contact yet') };
+    const lbl = ago <= 0 ? L('Hôm nay', 'Today') : ago === 1 ? L('Hôm qua', 'Yesterday') : L(`${ago} ngày trước`, `${ago}d ago`);
+    if (!target) return { state: 'ok', ago, overdue: false, label: lbl };
+    if (ago > target) return { state: 'bad', ago, overdue: true, label: lbl };
+    if (ago >= Math.max(1, target - 3)) return { state: 'warn', ago, overdue: false, label: lbl };
+    return { state: 'ok', ago, overdue: false, label: lbl };
+  }
+
+  function splitTags(str) {
+    return String(str || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+  }
+
+  function formatHref(p) {
+    if (p.phone) return `tel:${String(p.phone).replace(/[^\d+]/g, '')}`;
+    return '';
+  }
+
+  function safeSocialHref(raw) {
+    const v = String(raw || '').trim();
+    if (!v) return '';
+    if (/^https?:\/\//i.test(v)) return v;
+    if (/^[\w.-]+\.[a-z]{2,}/i.test(v)) return 'https://' + v;
+    return '';
+  }
+
+  const mod = A.mods.people = {
+    id: 'people', group: 'health', order: 42, icon: '👥',
+    label: 'Mối quan hệ', short: 'Danh bạ', labelEn: 'People', shortEn: 'People',
+    subKey: 'sub_people', keys: 'people contacts friends family birthday relationships mối quan hệ bạn bè gia đình sinh nhật danh bạ',
+    filter: 'all',
+    sort: 'birthday',
+    search: '',
+    modal: null, // { mode: 'new'|'edit', id, tab: 'info'|'log', draft }
+
+    subtitle() {
+      const list = ensurePeople();
+      const soon = list.filter(p => { const b = birthdayInfo(p.birthday); return b && b.daysLeft <= 30; }).length;
+      return L(`${list.length} người · ${soon} sinh nhật sắp tới`, `${list.length} people · ${soon} upcoming birthdays`);
+    },
+
+    _filtered() {
+      const list = ensurePeople();
+      const q = (mod.search || '').trim().toLowerCase();
+      let arr = list.filter(p => {
+        if (mod.filter === 'pinned' && !p.pinned) return false;
+        else if (mod.filter === 'overdue' && !contactStatus(p).overdue) return false;
+        else if (mod.filter === 'bday') { const b = birthdayInfo(p.birthday); if (!b || b.daysLeft > 30) return false; }
+        else if (!['all', 'pinned', 'overdue', 'bday'].includes(mod.filter) && p.group !== mod.filter) return false;
+        if (q) {
+          const hay = [p.name, p.relation, p.likes, p.gifts, p.notes, p.phone, p.location, p.social].filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      arr = arr.slice().sort((a, b) => {
+        if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+        if (mod.sort === 'name') return (a.name || '').localeCompare(b.name || '', 'vi');
+        if (mod.sort === 'stale') {
+          const da = daysSince(a.lastContact); const db = daysSince(b.lastContact);
+          return (db === null ? 99999 : db) - (da === null ? 99999 : da);
+        }
+        if (mod.sort === 'recent') return String(b.lastContact || '').localeCompare(String(a.lastContact || ''));
+        // Default: upcoming birthday
+        const ba = birthdayInfo(a.birthday), bb = birthdayInfo(b.birthday);
+        const la = ba ? ba.daysLeft : 9999, lb = bb ? bb.daysLeft : 9999;
+        if (la !== lb) return la - lb;
+        return (a.name || '').localeCompare(b.name || '', 'vi');
+      });
+      return arr;
+    },
+
+    render() {
+      const list = ensurePeople();
+      const pinnedCount = list.filter(p => p.pinned).length;
+      const overdueList = list.filter(p => contactStatus(p).overdue);
+      const upcoming = list
+        .map(p => ({ p, b: birthdayInfo(p.birthday) }))
+        .filter(x => x.b && x.b.daysLeft <= 30)
+        .sort((a, b) => a.b.daysLeft - b.b.daysLeft);
+      const closest = upcoming[0] || null;
+      const filtered = mod._filtered();
+
+      // KPI Strip
+      const kpis = `<div class="ppl-kpis">
+        <div class="card ppl-kpi ${mod.filter === 'all' ? 'is-active' : ''}" data-act="ppl_filter" data-v="all" role="button" tabindex="0">
+          <div class="ppl-kpi-ico" style="--k-c:#2563eb">👥</div>
+          <div class="ppl-kpi-body">
+            <div class="sub">${E(L('Tổng liên hệ', 'Total people'))}</div>
+            <div class="big num">${list.length}</div>
+            <div class="sub">${pinnedCount ? E(L(`⭐ ${pinnedCount} đã ghim`, `⭐ ${pinnedCount} pinned`)) : E(L('Người quan trọng', 'Important circle'))}</div>
+          </div>
+        </div>
+        <div class="card ppl-kpi ${mod.filter === 'bday' ? 'is-active' : ''}" data-act="ppl_filter" data-v="bday" role="button" tabindex="0">
+          <div class="ppl-kpi-ico" style="--k-c:#d97706">🎂</div>
+          <div class="ppl-kpi-body">
+            <div class="sub">${E(L('Sinh nhật ≤ 30 ngày', 'Birthdays (30d)'))}</div>
+            <div class="big num">${upcoming.length}</div>
+            <div class="sub">${closest
+              ? E(closest.b.isToday ? L(`Hôm nay: ${closest.p.name}!`, `Today: ${closest.p.name}!`) : L(`${closest.p.name} · còn ${closest.b.daysLeft} ngày`, `${closest.p.name} · in ${closest.b.daysLeft}d`))
+              : E(L('Chưa có trong 30 ngày tới', 'None in next 30 days'))}</div>
+          </div>
+        </div>
+        <div class="card ppl-kpi ${mod.filter === 'overdue' ? 'is-active' : ''}" data-act="ppl_filter" data-v="overdue" role="button" tabindex="0">
+          <div class="ppl-kpi-ico" style="--k-c:${overdueList.length ? '#dc2626' : '#059669'}">${overdueList.length ? '⏰' : '✅'}</div>
+          <div class="ppl-kpi-body">
+            <div class="sub">${E(L('Cần liên hệ lại', 'Need catch-up'))}</div>
+            <div class="big num ${overdueList.length ? 'bad' : 'ok'}">${overdueList.length}</div>
+            <div class="sub">${overdueList.length ? E(L('Bấm để xem ai lâu chưa hỏi thăm', 'Tap to view overdue')) : E(L('Bạn đang giữ kết nối rất tốt!', 'All caught up!'))}</div>
+          </div>
+        </div>
+      </div>`;
+
+      // Upcoming birthdays spotlight bar
+      const spotlight = upcoming.length ? `<div class="card ppl-spotlight">
+        <span class="ppl-spot-lbl">🎉 ${E(L('Sinh nhật sắp tới', 'Coming up'))}</span>
+        <div class="ppl-spot-list">
+          ${upcoming.slice(0, 6).map(({ p, b }) => `
+            <button type="button" class="ppl-spot-pill ${b.isToday ? 'is-today' : b.verySoon ? 'is-soon' : ''}" data-act="ppl_edit" data-id="${E(p.id)}">
+              <span class="ppl-spot-av" style="background:${E(p.color || gMeta(p.group).color)}">${E(initials(p.name))}</span>
+              <b>${E(p.name)}</b>
+              <span class="num">${E(b.isToday ? L('Hôm nay!', 'Today!') : `${b.daysLeft}d`)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>` : '';
+
+      // Toolbar: search + sort + add
+      const toolbar = `<div class="card ppl-toolbar">
+        <div class="ppl-tb-top">
+          <div class="ppl-search-wrap grow">
+            ${A.svg('search', 15)}
+            <input id="ppl-search" type="search" value="${E(mod.search)}" placeholder="${E(L('Tìm tên, sở thích, quà tặng, ghi chú…', 'Search name, likes, gifts, notes…'))}">
+          </div>
+          <select data-chg="ppl_sort" class="ppl-sort" aria-label="${E(L('Sắp xếp', 'Sort'))}">
+            <option value="birthday" ${mod.sort === 'birthday' ? 'selected' : ''}>🎂 ${E(L('Sắp sinh nhật', 'Next birthday'))}</option>
+            <option value="stale" ${mod.sort === 'stale' ? 'selected' : ''}>⏳ ${E(L('Lâu chưa liên hệ', 'Longest since contact'))}</option>
+            <option value="recent" ${mod.sort === 'recent' ? 'selected' : ''}>🕒 ${E(L('Mới liên hệ gần đây', 'Most recent'))}</option>
+            <option value="name" ${mod.sort === 'name' ? 'selected' : ''}>🔤 ${E(L('Tên A–Z', 'Name A–Z'))}</option>
+          </select>
+          <button type="button" class="btn p ppl-add-btn" data-act="ppl_new">+ ${E(L('Thêm người', 'Add person'))}</button>
+        </div>
+        <div class="ppl-chips">
+          ${[
+            ['all', L('Tất cả', 'All'), list.length],
+            ['pinned', '⭐ ' + L('Đã ghim', 'Pinned'), pinnedCount],
+            ['overdue', '⏰ ' + L('Cần liên hệ', 'Catch up'), overdueList.length]
+          ].map(([id, lbl, cnt]) => `<button type="button" class="ppl-chip ${mod.filter === id ? 'on' : ''}" data-act="ppl_filter" data-v="${id}">${E(lbl)}${cnt ? ` <span class="ppl-cnt num">${cnt}</span>` : ''}</button>`).join('')}
+          ${GROUPS.map(g => {
+            const cnt = list.filter(p => p.group === g.id).length;
+            return `<button type="button" class="ppl-chip ${mod.filter === g.id ? 'on' : ''}" data-act="ppl_filter" data-v="${g.id}" style="--g-c:${g.color}">${g.icon} ${E(L(g.vi, g.en))}${cnt ? ` <span class="ppl-cnt num">${cnt}</span>` : ''}</button>`;
+          }).join('')}
+        </div>
+      </div>`;
+
+      // Cards Grid
+      const grid = filtered.length ? `<div class="ppl-grid">
+        ${filtered.map(p => mod._renderCard(p)).join('')}
+      </div>` : `<div class="card ppl-empty">
+        <div class="ppl-empty-ico">${list.length ? '🔍' : '💌'}</div>
+        <h3>${E(list.length ? L('Không tìm thấy liên hệ phù hợp', 'No matching contacts') : L('Chưa có ai trong danh bạ quan trọng', 'Your circle is empty'))}</h3>
+        <p class="sub">${E(list.length ? L('Thử đổi bộ lọc hoặc từ khóa tìm kiếm.', 'Try adjusting your filter or search query.') : L('Lưu lại sinh nhật, sở thích, ý tưởng quà tặng và lần cuối gặp gỡ những người bạn trân trọng.', 'Keep track of birthdays, likes, gift ideas, and when you last connected with people who matter.'))}</p>
+        ${list.length
+          ? `<button type="button" class="btn s" data-act="ppl_reset_filter">${E(L('Xem tất cả', 'Clear filters'))}</button>`
+          : `<button type="button" class="btn p" data-act="ppl_new">+ ${E(L('Thêm người đầu tiên', 'Add first person'))}</button>`}
+      </div>`;
+
+      return `<div class="ppl-app">
+        ${kpis}
+        ${spotlight}
+        ${toolbar}
+        ${grid}
+        ${mod.modal ? mod._renderModal() : ''}
+      </div>`;
+    },
+
+    _renderCard(p) {
+      const g = gMeta(p.group);
+      const col = p.color || g.color;
+      const b = birthdayInfo(p.birthday);
+      const cs = contactStatus(p);
+      const likes = splitTags(p.likes).slice(0, 3);
+      const gifts = splitTags(p.gifts).slice(0, 2);
+      const tel = formatHref(p);
+
+      return `<article class="card ppl-card ${cs.overdue ? 'is-overdue' : ''} ${p.pinned ? 'is-pinned' : ''}" style="--p-c:${E(col)}">
+        <div class="ppl-card-top">
+          <button type="button" class="ppl-card-id" data-act="ppl_edit" data-id="${E(p.id)}">
+            <div class="ppl-avatar">
+              <span>${E(initials(p.name))}</span>
+              ${cs.overdue ? `<i class="ppl-status-dot" title="${E(L('Cần liên hệ lại', 'Need catch-up'))}"></i>` : ''}
+            </div>
+            <div class="ppl-id-meta">
+              <div class="ppl-name">${E(p.name)}</div>
+              <div class="ppl-sub">
+                <span class="ppl-gbadge" style="--g-c:${g.color}">${g.icon} ${E(L(g.vi, g.en))}</span>
+                ${p.relation ? `<span class="ppl-rel">${E(p.relation)}</span>` : ''}
+              </div>
+            </div>
+          </button>
+          <button type="button" class="ppl-pin ${p.pinned ? 'on' : ''}" data-act="ppl_pin" data-id="${E(p.id)}" title="${E(p.pinned ? L('Bỏ ghim', 'Unpin') : L('Ghim lên đầu', 'Pin'))}" aria-label="${E(L('Ghim', 'Pin'))}">${p.pinned ? '★' : '☆'}</button>
+        </div>
+
+        <div class="ppl-meta-row">
+          ${b ? `<span class="ppl-meta-pill ${b.isToday ? 'is-today' : b.verySoon ? 'is-soon' : b.soon ? 'is-warm' : ''}">
+            🎂 <span class="num">${E(b.label)}</span>${b.age ? ` <span class="ppl-age">(${b.age})</span>` : ''}
+            ${b.isToday ? `<b>· ${E(L('Hôm nay!', 'Today!'))}</b>` : b.soon ? `<b>· ${b.daysLeft}d</b>` : ''}
+          </span>` : ''}
+          <span class="ppl-meta-pill status-${cs.state}" title="${p.targetDays ? E(L(`Nhắc mỗi ${p.targetDays} ngày`, `Every ${p.targetDays}d`)) : ''}">
+            <i class="ppl-dot"></i>${E(cs.label)}
+          </span>
+        </div>
+
+        ${(likes.length || gifts.length || p.notes) ? `<div class="ppl-tags-box">
+          ${likes.length ? `<div class="ppl-tag-line"><span class="ppl-tag-ico" title="${E(L('Sở thích', 'Likes'))}">♥</span>${likes.map(t => `<span class="ppl-tag">${E(t)}</span>`).join('')}</div>` : ''}
+          ${gifts.length ? `<div class="ppl-tag-line"><span class="ppl-tag-ico" title="${E(L('Gợi ý quà', 'Gift ideas'))}">🎁</span>${gifts.map(t => `<span class="ppl-tag gift">${E(t)}</span>`).join('')}</div>` : ''}
+          ${(!likes.length && !gifts.length && p.notes) ? `<div class="ppl-note-preview">${E(p.notes)}</div>` : ''}
+        </div>` : `<div class="ppl-tags-empty sub">${E(L('Chưa thêm sở thích hay ghi chú.', 'No likes or notes yet.'))}</div>`}
+
+        <div class="ppl-card-foot">
+          <button type="button" class="btn s ppl-touch-btn" data-act="ppl_touch" data-id="${E(p.id)}" title="${E(L('Cập nhật vừa liên hệ hôm nay', 'Mark contacted today'))}">✓ ${E(L('Vừa liên hệ', 'Checked in'))}</button>
+          <div class="row" style="gap:4px">
+            ${tel ? `<a class="btn s icon-btn" href="${E(tel)}" title="${E(p.phone)}" aria-label="Call">📞</a>` : ''}
+            <button type="button" class="btn s icon-btn" data-act="ppl_edit" data-id="${E(p.id)}" title="${E(L('Chi tiết & sửa', 'Details & edit'))}" aria-label="${E(L('Sửa', 'Edit'))}">✎</button>
+          </div>
+        </div>
+      </article>`;
+    },
+
+    _renderModal() {
+      const m = mod.modal;
+      const d = m.draft;
+      const isEdit = m.mode === 'edit';
+      const person = isEdit ? ensurePeople().find(x => x.id === m.id) : null;
+      const col = d.color || gMeta(d.group).color;
+      const logs = person && Array.isArray(person.interactions) ? person.interactions.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))) : [];
+      const b = birthdayInfo(d.birthday);
+      const socHref = safeSocialHref(d.social);
+
+      const header = `<div class="ppl-modal-head" style="--p-c:${E(col)}">
+        <div class="ppl-modal-hero">
+          <div class="ppl-avatar lg"><span>${E(initials(d.name || '?'))}</span></div>
+          <div style="min-width:0;flex:1">
+            <h2 style="margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(isEdit ? (d.name || L('Chi tiết liên hệ', 'Contact')) : L('Thêm người mới', 'New contact'))}</h2>
+            <div class="sub">${E(d.relation || L(gMeta(d.group).vi, gMeta(d.group).en))}${b ? ` · 🎂 ${E(b.label)}${b.isToday ? ' 🎉' : ` (${b.daysLeft}d)`}` : ''}</div>
+          </div>
+          <button type="button" class="btn s icon-btn" data-act="ppl_modal_close" aria-label="Close">✕</button>
+        </div>
+        ${isEdit ? `<div class="ppl-mtabs">
+          <button type="button" class="ppl-mtab ${m.tab === 'info' ? 'on' : ''}" data-act="ppl_mtab" data-v="info">${E(L('Thông tin & Quà tặng', 'Profile & Gifts'))}</button>
+          <button type="button" class="ppl-mtab ${m.tab === 'log' ? 'on' : ''}" data-act="ppl_mtab" data-v="log">${E(L('Nhật ký gặp gỡ', 'Timeline'))} <span class="ppl-cnt num">${logs.length}</span></button>
+        </div>` : ''}
+      </div>`;
+
+      const infoBody = `<form data-form="ppl_save" class="ppl-mform">
+        <div class="ppl-mgrid">
+          <label class="field grow">${E(L('Tên *', 'Name *'))}
+            <input name="name" data-chg="ppl_draft" data-k="name" value="${E(d.name || '')}" placeholder="${E(L('Vd: Minh Anh, Mẹ…', 'e.g. Alex, Mom…'))}" required autofocus>
+          </label>
+          <label class="field">${E(L('Nhóm', 'Group'))}
+            <select name="group" data-chg="ppl_draft" data-k="group">
+              ${GROUPS.map(g => `<option value="${g.id}" ${d.group === g.id ? 'selected' : ''}>${g.icon} ${E(L(g.vi, g.en))}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+
+        <div class="ppl-mgrid">
+          <label class="field grow">${E(L('Mối quan hệ', 'Relation'))}
+            <input name="relation" data-chg="ppl_draft" data-k="relation" value="${E(d.relation || '')}" placeholder="${E(L('Vd: Bạn thân đại học, Sếp…', 'e.g. College friend…'))}">
+          </label>
+          <label class="field">${E(L('Sinh nhật (YYYY-MM-DD / MM-DD)', 'Birthday'))}
+            <input name="birthday" data-chg="ppl_draft" data-k="birthday" value="${E(d.birthday || '')}" placeholder="2003-05-14 / 05-14">
+          </label>
+        </div>
+
+        <div class="ppl-mgrid">
+          <label class="field">${E(L('Lần cuối liên hệ', 'Last contacted'))}
+            <input type="date" name="lastContact" data-chg="ppl_draft" data-k="lastContact" value="${E(d.lastContact || '')}">
+          </label>
+          <label class="field">${E(L('Nhắc liên hệ lại sau', 'Catch-up reminder'))}
+            <select name="targetDays" data-chg="ppl_draft_num" data-k="targetDays">
+              ${[
+                [0, L('Tắt nhắc', 'Off')],
+                [7, L('Mỗi 7 ngày (1 tuần)', 'Every 7 days')],
+                [14, L('Mỗi 14 ngày (2 tuần)', 'Every 14 days')],
+                [30, L('Mỗi 30 ngày (1 tháng)', 'Every 30 days')],
+                [60, L('Mỗi 60 ngày (2 tháng)', 'Every 60 days')],
+                [90, L('Mỗi 90 ngày (3 tháng)', 'Every 90 days')]
+              ].map(([val, lbl]) => `<option value="${val}" ${Number(d.targetDays) === val ? 'selected' : ''}>${E(lbl)}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+
+        <div class="ppl-mgrid">
+          <label class="field">${E(L('Số điện thoại', 'Phone'))}
+            <input name="phone" type="tel" data-chg="ppl_draft" data-k="phone" value="${E(d.phone || '')}" placeholder="09xx…">
+          </label>
+          <label class="field">${E(L('Mạng xã hội / Link', 'Social / Link'))}
+            <div class="row" style="gap:4px">
+              <input class="grow" name="social" data-chg="ppl_draft" data-k="social" value="${E(d.social || '')}" placeholder="IG / FB / Zalo…">
+              ${socHref ? `<a class="btn s icon-btn" href="${E(socHref)}" target="_blank" rel="noopener noreferrer" title="${E(L('Mở link', 'Open link'))}">↗</a>` : ''}
+            </div>
+          </label>
+        </div>
+
+        <div class="ppl-mgrid">
+          <label class="field">${E(L('Email', 'Email'))}
+            <input name="email" type="email" data-chg="ppl_draft" data-k="email" value="${E(d.email || '')}" placeholder="name@email.com">
+          </label>
+          <label class="field">${E(L('Khu vực / Nơi ở', 'Location'))}
+            <input name="location" data-chg="ppl_draft" data-k="location" value="${E(d.location || '')}" placeholder="${E(L('TP.HCM, Hà Nội…', 'City…'))}">
+          </label>
+        </div>
+
+        <label class="field" style="margin-bottom:8px">${E(L('♥ Sở thích (phân cách bằng dấu phẩy)', '♥ Likes (comma-separated)'))}
+          <input name="likes" data-chg="ppl_draft" data-k="likes" value="${E(d.likes || '')}" placeholder="${E(L('Matcha, chạy bộ, mèo, sách sci-fi…', 'Coffee, running, cats…'))}">
+        </label>
+
+        <label class="field" style="margin-bottom:8px">${E(L('🎁 Gợi ý quà tặng / Đã tặng', '🎁 Gift ideas / History'))}
+          <input name="gifts" data-chg="ppl_draft" data-k="gifts" value="${E(d.gifts || '')}" placeholder="${E(L('Bình giữ nhiệt, nến thơm, sách…', 'Candle, mug, book…'))}">
+        </label>
+
+        <label class="field" style="margin-bottom:10px">${E(L('Ghi chú thêm', 'Notes'))}
+          <textarea name="notes" rows="2" style="width:100%" data-chg="ppl_draft" data-k="notes" placeholder="${E(L('Kỷ niệm, điều cần nhớ khi gặp…', 'Memories, things to remember…'))}">${E(d.notes || '')}</textarea>
+        </label>
+
+        <div class="row sp" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <div class="gc-swatches">
+            ${AVATAR_COLORS.map(hex => `<button type="button" class="gc-sw ${col === hex ? 'on' : ''}" data-act="ppl_color" data-c="${hex}" style="--sw:${hex}" aria-label="${hex}"></button>`).join('')}
+          </div>
+          <label class="row" style="gap:6px;cursor:pointer;font-size:12.5px">
+            <input type="checkbox" name="pinned" data-chg="ppl_draft_chk" data-k="pinned" ${d.pinned ? 'checked' : ''}>
+            <span>⭐ ${E(L('Ghim lên đầu', 'Pin to top'))}</span>
+          </label>
+        </div>
+
+        <div class="row sp ppl-mfoot">
+          <div>${isEdit ? `<button type="button" class="btn s danger" data-act="ppl_del" data-id="${E(m.id)}">${E(L('Xóa liên hệ', 'Delete'))}</button>` : ''}</div>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn s" data-act="ppl_modal_close">${E(L('Hủy', 'Cancel'))}</button>
+            <button class="btn p s">${E(L('Lưu lại', 'Save'))}</button>
+          </div>
+        </div>
+      </form>`;
+
+      const logBody = `<div class="ppl-log-pane">
+        <form data-form="ppl_log_add" class="ppl-log-form">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <select name="type">
+              ${INT_TYPES.map(t => `<option value="${t.id}">${t.icon} ${E(L(t.vi, t.en))}</option>`).join('')}
+            </select>
+            <input type="date" name="date" value="${U.today()}" required>
+            <input class="grow" name="note" placeholder="${E(L('Ghi chú nhanh (vd: Đi cafe Q1, tặng sách…)', 'Quick note…'))}" style="min-width:140px">
+            <button class="btn p s">+ ${E(L('Ghi lại', 'Log'))}</button>
+          </div>
+        </form>
+
+        <div class="ppl-timeline">
+          ${logs.length ? logs.map(it => {
+            const tm = intMeta(it.type);
+            return `<div class="ppl-tl-row">
+              <div class="ppl-tl-ico">${tm.icon}</div>
+              <div class="ppl-tl-body">
+                <div class="row sp" style="gap:6px">
+                  <b>${E(L(tm.vi, tm.en))}</b>
+                  <span class="sub num">${E(it.date ? `${it.date.slice(8)}/${it.date.slice(5, 7)}/${it.date.slice(0, 4)}` : '')}</span>
+                </div>
+                ${it.note ? `<div class="ppl-tl-note">${E(it.note)}</div>` : ''}
+              </div>
+              <button type="button" class="btn s icon-btn danger" data-act="ppl_log_del" data-pid="${E(m.id)}" data-lid="${E(it.id)}" aria-label="${E(L('Xóa', 'Delete'))}">✕</button>
+            </div>`;
+          }).join('') : `<div class="ppl-tl-empty sub">${E(L('Chưa có lịch sử gặp gỡ. Hãy ghi lại lần gần nhất bạn kết nối nhé!', 'No interactions yet. Log your latest catch-up!'))}</div>`}
+        </div>
+      </div>`;
+
+      return `<div class="gc-backdrop" data-act="ppl_modal_bg">
+        <div class="card gc-modal ppl-modal">
+          ${header}
+          ${m.tab === 'log' && isEdit ? logBody : infoBody}
+        </div>
+      </div>`;
+    },
+
+    after() {
+      const sIn = document.getElementById('ppl-search');
+      if (sIn) {
+        sIn.oninput = () => {
+          mod.search = sIn.value;
+          const pos = sIn.selectionStart;
+          A.render();
+          const n = document.getElementById('ppl-search');
+          if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} }
+        };
+      }
+      if (mod.modal) {
+        const form = document.querySelector('.ppl-mform');
+        if (form) {
+          ['name', 'relation', 'birthday', 'phone', 'email', 'social', 'location', 'likes', 'gifts', 'notes'].forEach(k => {
+            const el = form.elements[k];
+            if (el) el.oninput = () => { if (mod.modal) mod.modal.draft[k] = el.value; };
+          });
+        }
+      }
+    },
+
+    _openNew() {
+      mod.modal = {
+        mode: 'new', id: '', tab: 'info',
+        draft: {
+          name: '', group: 'friend', relation: '', birthday: '', phone: '', email: '',
+          social: '', location: '', likes: '', gifts: '', notes: '',
+          targetDays: 30, pinned: false, color: '#2563eb', lastContact: U.today()
+        }
+      };
+      A.render();
+    },
+
+    _openEdit(id, tab) {
+      const p = ensurePeople().find(x => x.id === id);
+      if (!p) return;
+      mod.modal = {
+        mode: 'edit', id: p.id, tab: tab || 'info',
+        draft: Object.assign({
+          name: '', group: 'friend', relation: '', birthday: '', phone: '', email: '',
+          social: '', location: '', likes: '', gifts: '', notes: '',
+          targetDays: 30, pinned: false, color: gMeta(p.group).color, lastContact: ''
+        }, p)
+      };
+      A.render();
+    },
+
+    on: {
+      ppl_filter: el => { mod.filter = el.dataset.v; },
+      ppl_reset_filter: () => { mod.filter = 'all'; mod.search = ''; },
+      ppl_sort: el => { mod.sort = el.value; },
+      ppl_new: () => { mod._openNew(); return false; },
+      ppl_edit: el => { mod._openEdit(el.dataset.id, 'info'); return false; },
+      ppl_modal_close: () => { mod.modal = null; },
+      ppl_modal_bg: (el, e) => { if (e && e.target === el) mod.modal = null; else return false; },
+      ppl_mtab: el => { if (mod.modal) mod.modal.tab = el.dataset.v; return 'render'; },
+      ppl_draft: el => {
+        if (!mod.modal) return false;
+        mod.modal.draft[el.dataset.k] = el.value;
+        if (el.dataset.k === 'group') return;
+        return false;
+      },
+      ppl_draft_num: el => { if (mod.modal) mod.modal.draft[el.dataset.k] = Number(el.value) || 0; return false; },
+      ppl_draft_chk: el => { if (mod.modal) mod.modal.draft[el.dataset.k] = el.checked; return false; },
+      ppl_color: el => { if (mod.modal) mod.modal.draft.color = el.dataset.c; },
+      ppl_pin: el => {
+        const p = ensurePeople().find(x => x.id === el.dataset.id);
+        if (!p) return false;
+        p.pinned = !p.pinned;
+        A.toast(p.pinned ? L('Đã ghim lên đầu', 'Pinned to top') : L('Đã bỏ ghim', 'Unpinned'));
+      },
+      ppl_touch: el => {
+        const p = ensurePeople().find(x => x.id === el.dataset.id);
+        if (!p) return false;
+        const prev = p.lastContact;
+        const today = U.today();
+        p.lastContact = today;
+        p.interactions = Array.isArray(p.interactions) ? p.interactions : [];
+        const logId = 'i_' + U.uid();
+        p.interactions.push({ id: logId, date: today, type: 'msg', note: L('Cập nhật liên hệ nhanh', 'Quick check-in') });
+        A.toast(L(`Đã ghi nhận liên hệ với ${p.name}`, `Checked in with ${p.name}`), {
+          label: L('Hoàn tác', 'Undo'),
+          run: () => {
+            p.lastContact = prev;
+            p.interactions = (p.interactions || []).filter(x => x.id !== logId);
+            A.save(); A.render();
+          }
+        });
+      },
+      ppl_save: d => {
+        if (!mod.modal) return false;
+        const dr = mod.modal.draft;
+        const name = (d.name || dr.name || '').trim();
+        if (!name) return false;
+        const bday = (d.birthday != null ? d.birthday : dr.birthday || '').trim();
+        if (bday && !birthdayInfo(bday)) {
+          A.toast(L('Ngày sinh chưa đúng định dạng (YYYY-MM-DD hoặc MM-DD)', 'Invalid birthday format (YYYY-MM-DD or MM-DD)'));
+          return false;
+        }
+        const rec = {
+          name,
+          group: dr.group || d.group || 'friend',
+          relation: (d.relation != null ? d.relation : dr.relation || '').trim(),
+          birthday: bday,
+          phone: (d.phone != null ? d.phone : dr.phone || '').trim(),
+          email: (d.email != null ? d.email : dr.email || '').trim(),
+          social: (d.social != null ? d.social : dr.social || '').trim(),
+          location: (d.location != null ? d.location : dr.location || '').trim(),
+          likes: (d.likes != null ? d.likes : dr.likes || '').trim(),
+          gifts: (d.gifts != null ? d.gifts : dr.gifts || '').trim(),
+          notes: (d.notes != null ? d.notes : dr.notes || '').trim(),
+          targetDays: Number(d.targetDays != null ? d.targetDays : dr.targetDays) || 0,
+          pinned: !!dr.pinned,
+          color: dr.color || gMeta(dr.group || 'friend').color,
+          lastContact: (d.lastContact != null ? d.lastContact : dr.lastContact || '').trim()
+        };
+        const list = ensurePeople();
+        if (mod.modal.mode === 'edit' && mod.modal.id) {
+          const target = list.find(x => x.id === mod.modal.id);
+          if (target) Object.assign(target, rec);
+        } else {
+          list.push(Object.assign({ id: 'p_' + U.uid(), interactions: [] }, rec));
+        }
+        mod.modal = null;
+        A.toast(L('Đã lưu liên hệ', 'Contact saved'));
+      },
+      ppl_del: el => {
+        const list = ensurePeople();
+        const idx = list.findIndex(x => x.id === el.dataset.id);
+        if (idx < 0) return false;
+        const removed = list.splice(idx, 1)[0];
+        mod.modal = null;
+        A.toast(L(`Đã xóa ${removed.name}`, `Deleted ${removed.name}`), {
+          label: L('Hoàn tác', 'Undo'),
+          run: () => { list.splice(idx, 0, removed); A.save(); A.render(); }
+        });
+      },
+      ppl_log_add: d => {
+        if (!mod.modal || !mod.modal.id) return false;
+        const p = ensurePeople().find(x => x.id === mod.modal.id);
+        if (!p) return false;
+        const date = d.date || U.today();
+        p.interactions = Array.isArray(p.interactions) ? p.interactions : [];
+        p.interactions.push({ id: 'i_' + U.uid(), date, type: d.type || 'meet', note: (d.note || '').trim() });
+        if (!p.lastContact || date > p.lastContact) {
+          p.lastContact = date;
+          mod.modal.draft.lastContact = date;
+        }
+        A.toast(L('Đã thêm vào nhật ký gặp gỡ', 'Interaction logged'));
+      },
+      ppl_log_del: el => {
+        const p = ensurePeople().find(x => x.id === el.dataset.pid);
+        if (!p || !Array.isArray(p.interactions)) return false;
+        p.interactions = p.interactions.filter(x => x.id !== el.dataset.lid);
+      }
+    }
+  };
+})(window.A);

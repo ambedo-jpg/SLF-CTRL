@@ -50,10 +50,11 @@
     download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
     shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
     library: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>'
   };
   A.svg = (name, size) => `<svg class="i" width="${size || 18}" height="${size || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
-  const MOD_ICON = { home: 'home', finance: 'wallet', timesheet: 'calendar', goals: 'target', schedule: 'clock', diary: 'pen', gym: 'dumbbell', wardrobe: 'shirt', books: 'library', spanish: 'languages', toeic: 'book', settings: 'sliders' };
+  const MOD_ICON = { home: 'home', finance: 'wallet', timesheet: 'calendar', goals: 'target', schedule: 'clock', diary: 'pen', gym: 'dumbbell', wardrobe: 'shirt', people: 'users', books: 'library', spanish: 'languages', toeic: 'book', settings: 'sliders' };
 
   // ---- Device-local UI prefs (not synced) ----
   const UI_KEY = 'ambedo_ui';
