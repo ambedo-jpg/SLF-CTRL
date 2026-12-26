@@ -49,6 +49,21 @@
       set_cals: 'Quản lý nhóm lịch & màu sắc', add_cal: 'Thêm nhóm lịch', new_cal_ph: 'Tên nhóm mới…',
       cal_added: 'Đã thêm nhóm lịch', cal_del_confirm: 'Xóa nhóm lịch này? Các sự kiện sẽ chuyển về nhóm đầu.',
       shortcuts_hint: 'Phím tắt: T Hôm nay · D Ngày · W Tuần · M Tháng · A Lịch biểu · C Tạo · ←/→ Chuyển',
+      day_off: 'Ngày nghỉ', set_days_off: 'Ngày nghỉ & Không đi làm',
+      off_weekdays: 'Ngày nghỉ cố định hằng tuần', off_default_mode: 'Hành vi khi đến ngày nghỉ',
+      off_mode_work: 'Ẩn lịch Công việc (lặp lại)', off_mode_all: 'Ẩn toàn bộ lịch lặp lại', off_mode_mark: 'Chỉ đánh dấu ngày nghỉ',
+      off_add_range: 'Thêm ngày nghỉ / nghỉ phép / lễ', off_from: 'Từ ngày', off_to: 'Đến ngày',
+      off_label_ph: 'Vd: Nghỉ phép, Lễ 30/4…', off_add_btn: 'Thêm ngày nghỉ',
+      off_none: 'Chưa có ngày nghỉ cụ thể nào.', off_clear_all: 'Xóa hết',
+      off_mark_tip: 'Bật/tắt ngày nghỉ (không đi làm)', off_work_cal: 'Công việc',
+      off_set_toast: 'Đã đánh dấu ngày nghỉ: {0}', off_removed_toast: 'Đã bỏ đánh dấu ngày nghỉ: {0}',
+      off_range_added: 'Đã thêm {0} ngày nghỉ',
+      off_show_skipped: 'Tạm hiện cả lịch bị ẩn vào ngày nghỉ',
+      set_work_hours: 'Khung giờ làm việc', set_hl_work: 'Làm dịu ngoài giờ làm việc',
+      set_snap: 'Bước kéo thả', set_hide_done: 'Ẩn sự kiện đã hoàn thành',
+      skip_this_day: 'Bỏ qua riêng ngày {0}', skipped_count: 'Đang bỏ qua {0} ngày',
+      restore_skipped: 'Khôi phục', skipped_toast: 'Đã bỏ qua ngày {0} (không ảnh hưởng các ngày khác)',
+      restored_toast: 'Đã khôi phục tất cả ngày đã bỏ qua',
       dow_short: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
       dow_full: ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'],
       month_short: ['Th1', 'Th2', 'Th3', 'Th4', 'Th5', 'Th6', 'Th7', 'Th8', 'Th9', 'Th10', 'Th11', 'Th12'],
@@ -81,6 +96,21 @@
       set_cals: 'Calendars & colors', add_cal: 'Add calendar', new_cal_ph: 'New calendar name…',
       cal_added: 'Calendar added', cal_del_confirm: 'Delete this calendar? Events will move to the first one.',
       shortcuts_hint: 'Shortcuts: T Today · D Day · W Week · M Month · A Agenda · C Create · ←/→ Navigate',
+      day_off: 'Day off', set_days_off: 'Days off & Non-working days',
+      off_weekdays: 'Weekly recurring days off', off_default_mode: 'Behavior on days off',
+      off_mode_work: 'Hide recurring Work events', off_mode_all: 'Hide all recurring events', off_mode_mark: 'Highlight only',
+      off_add_range: 'Add day off / leave / holiday', off_from: 'From', off_to: 'To',
+      off_label_ph: 'e.g. PTO, Holiday…', off_add_btn: 'Add days off',
+      off_none: 'No specific days off added.', off_clear_all: 'Clear all',
+      off_mark_tip: 'Toggle day off (non-working)', off_work_cal: 'Work',
+      off_set_toast: 'Marked day off: {0}', off_removed_toast: 'Removed day off: {0}',
+      off_range_added: 'Added {0} day(s) off',
+      off_show_skipped: 'Temporarily show events hidden on days off',
+      set_work_hours: 'Working hours', set_hl_work: 'Dim outside working hours',
+      set_snap: 'Drag snap interval', set_hide_done: 'Hide completed events',
+      skip_this_day: 'Skip only {0}', skipped_count: 'Skipping {0} date(s)',
+      restore_skipped: 'Restore', skipped_toast: 'Skipped {0} only (series kept)',
+      restored_toast: 'Restored all skipped dates',
       dow_short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
       dow_full: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
       month_short: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -135,14 +165,55 @@
     if (typeof p.showWeekends !== 'boolean') p.showWeekends = true;
     if (typeof p.showWeekNumbers !== 'boolean') p.showWeekNumbers = false;
     if (!Array.isArray(p.hiddenCats)) p.hiddenCats = [];
+    if (!Array.isArray(p.offWeekdays)) p.offWeekdays = [];
+    if (!p.daysOff || typeof p.daysOff !== 'object') p.daysOff = {};
+    if (!['work', 'all', 'mark'].includes(p.offDefaultMode)) p.offDefaultMode = 'work';
+    if (typeof p.workStart !== 'number') p.workStart = 8;
+    if (typeof p.workEnd !== 'number') p.workEnd = 17;
+    if (typeof p.highlightWorkHours !== 'boolean') p.highlightWorkHours = false;
+    if (p.snapMin !== 15 && p.snapMin !== 30) p.snapMin = 15;
+    if (typeof p.hideDone !== 'boolean') p.hideDone = false;
     if (!p.overlays || typeof p.overlays !== 'object') {
-      p.overlays = { gym: true, timesheet: true, toeic: true, goals: true };
+      p.overlays = { gym: true, work: true, toeic: true, goals: true };
+    } else if (p.overlays.work === undefined && p.overlays.timesheet !== undefined) {
+      p.overlays.work = !!p.overlays.timesheet;
     }
     if (!Array.isArray(p.cats) || !p.cats.length) {
       const def = (A.lang && A.lang() === 'en') ? DEFAULT_CATS_EN : DEFAULT_CATS_VI;
       p.cats = def.map(c => Object.assign({}, c));
     }
+    p.cats.forEach(c => {
+      if (c.isWork === undefined) {
+        c.isWork = String(c.id) === '1' || /^(công việc|work)$/i.test(String(c.name || '').trim());
+      }
+    });
     return p;
+  }
+
+  function isRecurring(ev) {
+    if (!ev) return false;
+    const repeat = ev.repeat || (Array.isArray(ev.days) && ev.days.length ? 'custom' : 'none');
+    return repeat !== 'none';
+  }
+
+  function dayOffInfo(dateStr) {
+    const p = ensurePrefs();
+    const spec = p.daysOff && p.daysOff[dateStr];
+    if (spec) {
+      return {
+        label: (spec.label || '').trim() || T('day_off'),
+        mode: ['work', 'all', 'mark'].includes(spec.mode) ? spec.mode : (p.offDefaultMode || 'work'),
+        specific: true
+      };
+    }
+    if ((p.offWeekdays || []).includes(U.dow(dateStr))) {
+      return {
+        label: T('day_off'),
+        mode: p.offDefaultMode || 'work',
+        specific: false
+      };
+    }
+    return null;
   }
 
   const getCat = (catId) => {
@@ -181,6 +252,7 @@
   // Does event occur on a specific YYYY-MM-DD date?
   function occursOn(ev, dateStr) {
     if (!ev) return false;
+    if (Array.isArray(ev.exdates) && ev.exdates.includes(dateStr)) return false;
     if (ev.until && dateStr > ev.until) return false;
     const repeat = ev.repeat || (Array.isArray(ev.days) && ev.days.length ? 'custom' : 'none');
     if (ev.date && repeat !== 'custom' && repeat !== 'none' && dateStr < ev.date) return false;
@@ -205,15 +277,22 @@
     }
   }
 
-  // Gather visible events for a date (respecting hidden categories + search query)
+  // Gather visible events for a date (respecting hidden categories, days off, hideDone + search query)
   function eventsOn(dateStr, ignoreFilters) {
     const s = S(), p = ensurePrefs();
     const q = (mod.search || '').trim().toLowerCase();
     const doneMap = (s.scheduleDone && s.scheduleDone[dateStr]) || {};
+    const off = !ignoreFilters ? dayOffInfo(dateStr) : null;
+    const hideOff = off && !mod.showOffSkipped && off.mode !== 'mark';
     return (s.schedule || [])
       .filter(ev => {
         if (!occursOn(ev, dateStr)) return false;
         if (!ignoreFilters && p.hiddenCats.includes(String(ev.cat == null ? '0' : ev.cat))) return false;
+        if (!ignoreFilters && p.hideDone && doneMap[ev.id]) return false;
+        if (hideOff && isRecurring(ev)) {
+          if (off.mode === 'all') return false;
+          if (off.mode === 'work' && getCat(ev.cat).isWork) return false;
+        }
         if (!ignoreFilters && q) {
           const hay = `${ev.title || ''} ${ev.note || ''} ${ev.location || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -230,6 +309,8 @@
   // Smart overlays from other Ambedo modules (Gym, Timesheet, TOEIC, Goals)
   function overlaysOn(dateStr) {
     const s = S(), p = ensurePrefs(), ov = p.overlays || {};
+    const off = dayOffInfo(dateStr);
+    const skipWorkOv = off && !mod.showOffSkipped && (off.mode === 'work' || off.mode === 'all');
     const out = [];
     if (ov.toeic && s.toeic && s.toeic.examDate === dateStr) {
       out.push({ id: '_toeic', label: `📘 ${T('toeic_exam')}`, color: '#d50000', go: 'toeic' });
@@ -241,7 +322,7 @@
         }
       });
     }
-    if (ov.work && s.timesheet && s.timesheet[dateStr]) {
+    if (ov.work && !skipWorkOv && s.timesheet && s.timesheet[dateStr]) {
       const ts = s.timesheet[dateStr];
       const n = typeof ts === 'number' ? ts : (ts.n || 0);
       if (n > 0) {
@@ -410,6 +491,7 @@
     searchOpen: false,
     modal: null,      // { mode: 'new'|'edit', id, draft, instanceDate }
     settingsOpen: false,
+    showOffSkipped: false,
     _scrollTarget: null,
 
     subtitle() {
@@ -541,7 +623,8 @@
             const isToday = c.date === todayStr;
             const isSel = c.date === mod.cursor;
             const hasEv = eventsOn(c.date).length > 0;
-            return `<button type="button" class="gc-mini-day ${c.inMonth ? '' : 'out'} ${isToday ? 'today' : ''} ${isSel ? 'sel' : ''} ${hasEv ? 'has' : ''}" data-act="gc_pick_date" data-d="${c.date}">${c.day}</button>`;
+            const isOff = !!dayOffInfo(c.date);
+            return `<button type="button" class="gc-mini-day ${c.inMonth ? '' : 'out'} ${isToday ? 'today' : ''} ${isSel ? 'sel' : ''} ${hasEv ? 'has' : ''} ${isOff ? 'is-off' : ''}" data-act="gc_pick_date" data-d="${c.date}">${c.day}</button>`;
           }).join('')}
         </div>
       </div>`;
@@ -566,10 +649,15 @@
         ${dates.map(dt => {
           const d = parseDate(dt);
           const isToday = dt === todayStr;
-          return `<button type="button" class="gc-day-head ${isToday ? 'today' : ''}" data-act="gc_jump_day" data-d="${dt}">
-            <span class="gc-dh-dow">${E(ds[d.getDay()])}</span>
+          const off = dayOffInfo(dt);
+          return `<div class="gc-day-head ${isToday ? 'today' : ''} ${off ? 'is-off' : ''}" data-act="gc_jump_day" data-d="${dt}">
+            <div class="gc-dh-top">
+              <span class="gc-dh-dow">${E(ds[d.getDay()])}</span>
+              <button type="button" class="gc-off-btn ${off ? 'on' : ''}" data-act="gc_toggle_off" data-d="${dt}" title="${E(off ? off.label + ' — ' : '')}${E(T('off_mark_tip'))}" aria-label="${E(T('off_mark_tip'))}">🏖</button>
+            </div>
             <span class="gc-dh-num num">${d.getDate()}</span>
-          </button>`;
+            ${off ? `<span class="gc-off-badge" title="${E(off.label)}">${E(off.label)}</span>` : ''}
+          </div>`;
         }).join('')}
       </div>`;
 
@@ -619,8 +707,12 @@
           </div>`;
         }).join('');
         const nowLine = (isToday && showNow) ? `<div class="gc-now-line" style="top:${nowOffset}px"><i></i></div>` : '';
-        return `<div class="gc-day-col ${isToday ? 'today' : ''}" data-date="${dt}" data-hstart="${hStart}" data-hh="${hh}" style="height:${gridPx}px">
-          ${hours.map(h => `<div class="gc-hour-slot" data-hour="${h}" style="height:${hh}px"></div>`).join('')}
+        const off = dayOffInfo(dt);
+        return `<div class="gc-day-col ${isToday ? 'today' : ''} ${off ? 'is-off' : ''}" data-date="${dt}" data-hstart="${hStart}" data-hh="${hh}" style="height:${gridPx}px">
+          ${hours.map(h => {
+            const offHour = p.highlightWorkHours && !off && (h < p.workStart || h >= p.workEnd);
+            return `<div class="gc-hour-slot ${offHour ? 'is-off-hour' : ''}" data-hour="${h}" style="height:${hh}px"></div>`;
+          }).join('')}
           ${nowLine}
           ${evHtml}
         </div>`;
@@ -658,15 +750,16 @@
       const body = `<div class="gc-m-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">
         ${filteredCells.map((c, idx) => {
           const isToday = c.date === todayStr;
+          const off = dayOffInfo(c.date);
           const evs = eventsOn(c.date);
           const ovs = overlaysOn(c.date);
           const combined = evs.map(e => ({ kind: 'ev', e })).concat(ovs.map(o => ({ kind: 'ov', o })));
           const shown = combined.slice(0, maxShow);
           const more = combined.length - shown.length;
           const showW = p.showWeekNumbers && (idx % cols === 0);
-          return `<div class="gc-m-cell ${c.inMonth ? '' : 'out'} ${isToday ? 'today' : ''}" data-act="gc_slot" data-d="${c.date}">
+          return `<div class="gc-m-cell ${c.inMonth ? '' : 'out'} ${isToday ? 'today' : ''} ${off ? 'is-off' : ''}" data-act="gc_slot" data-d="${c.date}">
             <div class="gc-m-cell-top">
-              ${showW ? `<span class="gc-m-wnum">W${isoWeekNum(c.date)}</span>` : '<span></span>'}
+              ${showW ? `<span class="gc-m-wnum">W${isoWeekNum(c.date)}</span>` : (off ? `<span class="gc-m-off">🏖 ${E(off.label)}</span>` : '<span></span>')}
               <span class="gc-m-num num">${c.day === 1 ? `${c.day} ${T('month_short')[parseDate(c.date).getMonth()]}` : c.day}</span>
             </div>
             <div class="gc-m-events">
@@ -695,13 +788,15 @@
         const dt = U.addDays(mod.cursor, i);
         const evs = eventsOn(dt);
         const ovs = overlaysOn(dt);
-        if (!evs.length && !ovs.length) continue;
+        const off = dayOffInfo(dt);
+        if (!evs.length && !ovs.length && !(off && off.specific)) continue;
         const d = parseDate(dt);
         const isToday = dt === todayStr;
-        rows.push(`<div class="gc-ag-day ${isToday ? 'today' : ''}">
+        rows.push(`<div class="gc-ag-day ${isToday ? 'today' : ''} ${off ? 'is-off' : ''}">
           <div class="gc-ag-date">
             <span class="gc-ag-num num">${d.getDate()}</span>
             <span class="sub">${E(ms[d.getMonth()])}, ${E(ds[d.getDay()])}</span>
+            ${off ? `<span class="gc-off-badge">🏖 ${E(off.label)}</span>` : ''}
           </div>
           <div class="gc-ag-items">
             ${evs.map(ev => `<div class="gc-ag-row ${ev._done ? 'is-done' : ''}">
@@ -801,6 +896,14 @@
             <textarea name="note" rows="2" style="width:100%" data-chg="gc_draft" data-k="note" placeholder="${E(T('note_ph'))}">${E(d.note || '')}</textarea>
           </div>
 
+          ${isEdit && d.repeat !== 'none' ? `<div class="gc-skip-row row sp">
+            <span class="sub">${(d.exdates && d.exdates.length) ? E(T('skipped_count', d.exdates.length)) : ''}</span>
+            <div class="row" style="gap:6px">
+              ${(d.exdates && d.exdates.length) ? `<button type="button" class="btn s" data-act="gc_clear_exdates" data-id="${E(m.id)}">${E(T('restore_skipped'))}</button>` : ''}
+              <button type="button" class="btn s" data-act="gc_skip_instance" data-id="${E(m.id)}" data-d="${E(m.instanceDate || d.date)}">${E(T('skip_this_day', (m.instanceDate || d.date).slice(8) + '/' + (m.instanceDate || d.date).slice(5, 7)))}</button>
+            </div>
+          </div>` : ''}
+
           <div class="row sp">
             <div class="row" style="gap:6px">
               ${isEdit ? `<button type="button" class="btn s danger" data-act="gc_del" data-id="${E(m.id)}">${E(T('del'))}</button>
@@ -816,6 +919,9 @@
     },
 
     _renderSettings(p) {
+      const ds = T('dow_short');
+      const dows = dowOrder(p.weekStart, true);
+      const offEntries = Object.entries(p.daysOff || {}).sort((a, b) => a[0].localeCompare(b[0]));
       return `<div class="gc-backdrop" data-act="gc_set_bg">
         <div class="card gc-modal gc-set-modal">
           <div class="row sp" style="margin-bottom:12px">
@@ -842,6 +948,12 @@
                 <option value="68" ${p.hourHeight >= 60 ? 'selected' : ''}>${E(T('den_comfort'))}</option>
               </select>
             </label>
+            <label class="field">${E(T('set_snap'))}
+              <select data-chg="gc_pref_num" data-k="snapMin">
+                <option value="15" ${p.snapMin === 15 ? 'selected' : ''}>15m</option>
+                <option value="30" ${p.snapMin === 30 ? 'selected' : ''}>30m</option>
+              </select>
+            </label>
           </div>
 
           <div class="gc-set-grid" style="margin-top:10px">
@@ -855,9 +967,19 @@
                 ${[18, 20, 21, 22, 23, 24].map(h => `<option value="${h}" ${p.endHour === h ? 'selected' : ''}>${pad(h)}:00</option>`).join('')}
               </select>
             </label>
+            <label class="field">${E(T('set_work_hours'))} — ${E(T('set_from'))}
+              <select data-chg="gc_pref_num" data-k="workStart">
+                ${[6, 7, 8, 9, 10, 12, 13].map(h => `<option value="${h}" ${p.workStart === h ? 'selected' : ''}>${pad(h)}:00</option>`).join('')}
+              </select>
+            </label>
+            <label class="field">${E(T('set_work_hours'))} — ${E(T('set_to'))}
+              <select data-chg="gc_pref_num" data-k="workEnd">
+                ${[15, 16, 17, 18, 19, 20, 21, 22].map(h => `<option value="${h}" ${p.workEnd === h ? 'selected' : ''}>${pad(h)}:00</option>`).join('')}
+              </select>
+            </label>
           </div>
 
-          <div class="row" style="gap:16px;margin:12px 0">
+          <div class="row wrap" style="gap:12px 16px;margin:12px 0;font-size:12.5px">
             <label class="row" style="gap:6px;cursor:pointer">
               <input type="checkbox" data-chg="gc_pref_chk" data-k="showWeekends" ${p.showWeekends ? 'checked' : ''}>
               <span>${E(T('set_show_weekends'))}</span>
@@ -866,20 +988,84 @@
               <input type="checkbox" data-chg="gc_pref_chk" data-k="showWeekNumbers" ${p.showWeekNumbers ? 'checked' : ''}>
               <span>${E(T('set_show_wnum'))}</span>
             </label>
+            <label class="row" style="gap:6px;cursor:pointer">
+              <input type="checkbox" data-chg="gc_pref_chk" data-k="highlightWorkHours" ${p.highlightWorkHours ? 'checked' : ''}>
+              <span>${E(T('set_hl_work'))}</span>
+            </label>
+            <label class="row" style="gap:6px;cursor:pointer">
+              <input type="checkbox" data-chg="gc_pref_chk" data-k="hideDone" ${p.hideDone ? 'checked' : ''}>
+              <span>${E(T('set_hide_done'))}</span>
+            </label>
+            <label class="row" style="gap:6px;cursor:pointer">
+              <input type="checkbox" data-chg="gc_show_off_skipped" ${mod.showOffSkipped ? 'checked' : ''}>
+              <span>${E(T('off_show_skipped'))}</span>
+            </label>
           </div>
 
-          <div class="gc-side-head" style="margin-top:10px">${E(T('set_cals'))}</div>
-          <div class="gc-cat-mgr">
-            ${p.cats.map((c, idx) => `<div class="row" style="gap:6px;margin-bottom:6px">
-              <input type="color" data-chg="gc_cat_color" data-id="${E(c.id)}" value="${E(c.color)}">
-              <input class="grow" data-chg="gc_cat_name" data-id="${E(c.id)}" value="${E(c.name)}">
-              ${p.cats.length > 1 && idx >= 5 ? `<button type="button" class="btn s icon-btn danger" data-act="gc_cat_del" data-id="${E(c.id)}" aria-label="Delete">✕</button>` : ''}
-            </div>`).join('')}
-            <form class="row" data-form="gc_cat_add" style="gap:6px;margin-top:8px">
-              <input class="grow" name="name" placeholder="${E(T('new_cal_ph'))}" required>
-              <input type="color" name="color" value="${GC_PALETTE[p.cats.length % GC_PALETTE.length]}">
-              <button class="btn s p">+ ${E(T('add_cal'))}</button>
+          <div class="gc-set-sec">
+            <div class="gc-side-head">🏖 ${E(T('set_days_off'))}</div>
+            <div class="sub" style="margin-bottom:5px">${E(T('off_weekdays'))}</div>
+            <div class="row wrap" style="gap:5px;margin-bottom:10px">
+              ${dows.map(wd => `<button type="button" class="btn s sch-day-btn ${(p.offWeekdays || []).includes(wd) ? 'on' : ''}" data-act="gc_off_dow" data-d="${wd}">${E(ds[wd])}</button>`).join('')}
+            </div>
+            <label class="field" style="margin-bottom:10px">${E(T('off_default_mode'))}
+              <select data-chg="gc_pref" data-k="offDefaultMode">
+                <option value="work" ${p.offDefaultMode === 'work' ? 'selected' : ''}>${E(T('off_mode_work'))}</option>
+                <option value="all" ${p.offDefaultMode === 'all' ? 'selected' : ''}>${E(T('off_mode_all'))}</option>
+                <option value="mark" ${p.offDefaultMode === 'mark' ? 'selected' : ''}>${E(T('off_mode_mark'))}</option>
+              </select>
+            </label>
+
+            <div class="sub" style="margin-bottom:5px">${E(T('off_add_range'))}</div>
+            <form class="gc-off-form" data-form="gc_off_add">
+              <div class="gc-set-grid">
+                <label class="field">${E(T('off_from'))}<input type="date" name="from" value="${E(mod.cursor || U.today())}" required></label>
+                <label class="field">${E(T('off_to'))}<input type="date" name="to" value=""></label>
+              </div>
+              <div class="row wrap" style="gap:6px;margin-top:6px">
+                <input class="grow" name="label" placeholder="${E(T('off_label_ph'))}" style="min-width:130px">
+                <select name="mode">
+                  <option value="work">${E(T('off_mode_work'))}</option>
+                  <option value="all">${E(T('off_mode_all'))}</option>
+                  <option value="mark">${E(T('off_mode_mark'))}</option>
+                </select>
+                <button class="btn s p">+ ${E(T('off_add_btn'))}</button>
+              </div>
             </form>
+
+            <div class="gc-off-list">
+              ${offEntries.length
+                ? `<div class="row sp" style="margin:8px 0 4px">
+                    <span class="sub">${offEntries.length} ${E(T('day_off').toLowerCase())}</span>
+                    <button type="button" class="btn s danger" style="height:24px;font-size:11px" data-act="gc_off_clear">${E(T('off_clear_all'))}</button>
+                  </div>` +
+                  offEntries.slice(0, 40).map(([dt, info]) => `
+                    <div class="gc-off-item row sp">
+                      <span><b class="num">${E(dt.slice(8))}/${E(dt.slice(5, 7))}/${E(dt.slice(0, 4))}</b> · ${E(info.label || T('day_off'))} <span class="sub">(${E(T('off_mode_' + (info.mode || 'work')))})</span></span>
+                      <button type="button" class="btn s icon-btn danger" data-act="gc_off_del" data-d="${E(dt)}" aria-label="Delete">✕</button>
+                    </div>`).join('')
+                : `<div class="sub" style="margin-top:8px">${E(T('off_none'))}</div>`}
+            </div>
+          </div>
+
+          <div class="gc-set-sec">
+            <div class="gc-side-head">${E(T('set_cals'))}</div>
+            <div class="gc-cat-mgr">
+              ${p.cats.map(c => `<div class="row" style="gap:6px;margin-bottom:6px">
+                <input type="color" data-chg="gc_cat_color" data-id="${E(c.id)}" value="${E(c.color)}">
+                <input class="grow" data-chg="gc_cat_name" data-id="${E(c.id)}" value="${E(c.name)}">
+                <label class="row" style="gap:4px;font-size:11.5px;white-space:nowrap;cursor:pointer" title="${E(T('off_work_cal'))}">
+                  <input type="checkbox" data-chg="gc_cat_work" data-id="${E(c.id)}" ${c.isWork ? 'checked' : ''}>
+                  <span>${E(T('off_work_cal'))}</span>
+                </label>
+                ${p.cats.length > 1 ? `<button type="button" class="btn s icon-btn danger" data-act="gc_cat_del" data-id="${E(c.id)}" aria-label="Delete">✕</button>` : ''}
+              </div>`).join('')}
+              <form class="row" data-form="gc_cat_add" style="gap:6px;margin-top:8px">
+                <input class="grow" name="name" placeholder="${E(T('new_cal_ph'))}" required>
+                <input type="color" name="color" value="${GC_PALETTE[p.cats.length % GC_PALETTE.length]}">
+                <button class="btn s p">+ ${E(T('add_cal'))}</button>
+              </form>
+            </div>
           </div>
 
           <div class="row sp" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)">
@@ -963,7 +1149,8 @@
             const dy = e2.clientY - startY;
             if (!moved && Math.abs(dy) < 6) return;
             moved = true;
-            deltaMin = Math.round((dy / hh) * 4) * 15; // snap 15m
+            const snap = ensurePrefs().snapMin || 15;
+            deltaMin = Math.round(((dy / hh) * 60) / snap) * snap;
             if (isResize) {
               const newEnd = Math.max(origStart + 15, Math.min(24 * 60, origEnd + deltaMin));
               evEl.style.height = Math.max(20, ((newEnd - origStart) / 60) * hh - 2) + 'px';
@@ -1046,7 +1233,8 @@
           cat: String(rec.cat == null ? '0' : rec.cat),
           color: rec.color || '',
           location: rec.location || '',
-          note: rec.note || ''
+          note: rec.note || '',
+          exdates: Array.isArray(rec.exdates) ? rec.exdates.slice() : []
         }
       };
       A.render();
@@ -1217,6 +1405,71 @@
       gc_cat_name: el => {
         const c = ensurePrefs().cats.find(x => String(x.id) === String(el.dataset.id));
         if (c && el.value.trim()) c.name = el.value.trim();
+      },
+      gc_cat_work: el => {
+        const c = ensurePrefs().cats.find(x => String(x.id) === String(el.dataset.id));
+        if (c) c.isWork = el.checked;
+      },
+      gc_show_off_skipped: el => {
+        mod.showOffSkipped = el.checked;
+      },
+      gc_toggle_off: (el, e) => {
+        if (e) e.stopPropagation();
+        const p = ensurePrefs(), dt = el.dataset.d;
+        const lbl = dt.slice(8) + '/' + dt.slice(5, 7);
+        if (p.daysOff[dt]) {
+          delete p.daysOff[dt];
+          A.toast(T('off_removed_toast', lbl));
+        } else {
+          p.daysOff[dt] = { label: T('day_off'), mode: p.offDefaultMode || 'work' };
+          A.toast(T('off_set_toast', lbl));
+        }
+      },
+      gc_off_dow: el => {
+        const p = ensurePrefs(), wd = Number(el.dataset.d);
+        p.offWeekdays = Array.isArray(p.offWeekdays) ? p.offWeekdays : [];
+        const i = p.offWeekdays.indexOf(wd);
+        if (i >= 0) p.offWeekdays.splice(i, 1); else p.offWeekdays.push(wd);
+        p.offWeekdays.sort((a, b) => a - b);
+      },
+      gc_off_add: d => {
+        const p = ensurePrefs();
+        const from = d.from || '';
+        if (!from) return false;
+        const to = d.to && d.to >= from ? d.to : from;
+        const label = (d.label || '').trim() || T('day_off');
+        const mode = ['work', 'all', 'mark'].includes(d.mode) ? d.mode : (p.offDefaultMode || 'work');
+        let cur = from, count = 0;
+        while (cur <= to && count < 366) {
+          p.daysOff[cur] = { label, mode };
+          cur = U.addDays(cur, 1);
+          count++;
+        }
+        A.toast(T('off_range_added', count));
+      },
+      gc_off_del: el => {
+        const p = ensurePrefs();
+        if (p.daysOff && p.daysOff[el.dataset.d]) delete p.daysOff[el.dataset.d];
+      },
+      gc_off_clear: () => {
+        const p = ensurePrefs();
+        p.daysOff = {};
+      },
+      gc_skip_instance: el => {
+        const rec = (S().schedule || []).find(x => x.id === el.dataset.id);
+        const dt = el.dataset.d;
+        if (!rec || !dt) return false;
+        rec.exdates = Array.isArray(rec.exdates) ? rec.exdates : [];
+        if (!rec.exdates.includes(dt)) rec.exdates.push(dt);
+        mod.modal = null;
+        A.toast(T('skipped_toast', dt.slice(8) + '/' + dt.slice(5, 7)));
+      },
+      gc_clear_exdates: el => {
+        const rec = (S().schedule || []).find(x => x.id === el.dataset.id);
+        if (!rec) return false;
+        rec.exdates = [];
+        if (mod.modal) mod.modal.draft.exdates = [];
+        A.toast(T('restored_toast'));
       },
       gc_cat_add: d => {
         const p = ensurePrefs();
