@@ -1436,42 +1436,79 @@ html.glass.dark .day {
 .wd-bu-selects { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .wd-bu-selects select { font-size: 12px; padding: 4px 6px; }
 .wd-bu-st { font-size: 11.5px; margin-left: auto; }
-.wd-bands { display: flex; flex-direction: column; gap: 10px; max-width: 520px; margin: 0 auto; }
-.wd-band {
-  border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px;
-  background: color-mix(in srgb, var(--panel) 85%, transparent);
-  transition: border-color 0.15s;
+.wd-mirror-wrap { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.wd-mirror {
+  position: relative; width: 100%; max-width: 320px; aspect-ratio: 260 / 560; margin: 0 auto;
+  border-radius: 20px; border: 1px solid var(--line); overflow: hidden;
+  background: radial-gradient(circle at 50% 24%, #ffffff 0%, #f4f4f2 72%, #ecece9 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 24px rgba(0, 0, 0, 0.06);
 }
-.wd-band.on { border-color: var(--acc); }
-.wd-band.is-locked { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
-.wd-band-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.wd-band-lbl { font-size: 12.5px; font-weight: 600; flex: 1; }
-.wd-band-cnt { font-size: 11.5px; }
+.wd-mannequin { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wd-layer {
+  position: absolute; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  border-radius: 14px; touch-action: pan-y; user-select: none; transition: transform 0.16s, box-shadow 0.16s;
+}
+.wd-layer.on { box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 55%, transparent); }
+.wd-layer-img { width: 100%; height: 100%; border: none !important; background: transparent !important; border-radius: 0; aspect-ratio: auto; }
+.wd-layer-img img { padding: 0; mix-blend-mode: multiply; object-fit: contain; width: 100%; height: 100%; }
+.wd-layer-img .wd-ph { background: transparent; padding: 0; }
+.wd-layer-img .wd-ph-note { display: none; }
+.wd-layer-ghost {
+  font-size: 20px; opacity: 0.28; transition: opacity 0.15s;
+  width: 40px; height: 40px; border-radius: 50%; border: 1.5px dashed rgba(24, 24, 27, 0.25);
+  display: flex; align-items: center; justify-content: center;
+}
+.wd-layer:hover .wd-layer-ghost { opacity: 0.65; }
+.wd-l-arr {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 6;
+  width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(24, 24, 27, 0.16);
+  background: rgba(255, 255, 255, 0.85); color: #18181b; font-size: 16px; line-height: 1;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  opacity: 0; transition: opacity 0.15s, background 0.15s;
+}
+.wd-l-arr.prev { left: 2px; }
+.wd-l-arr.next { right: 2px; }
+.wd-layer:hover .wd-l-arr, .wd-layer.on .wd-l-arr { opacity: 1; }
+.wd-l-arr:hover { background: #fff; border-color: var(--acc); }
+
+/* Garment proportions on the silhouette */
+.wd-layer-top { top: 15%; left: 19%; width: 62%; height: 28%; z-index: 2; }
+.wd-layer-top.paired-left { left: 6%; width: 52%; z-index: 2; }
+.wd-layer-outer { top: 14%; left: 18%; width: 64%; height: 30%; z-index: 3; }
+.wd-layer-outer.solo.empty { top: 17%; left: 6%; width: 22%; height: 12%; }
+.wd-layer-outer.paired-right { left: 42%; width: 52%; height: 31%; z-index: 3; }
+.wd-layer-bottom { top: 40%; left: 22%; width: 56%; height: 42%; z-index: 1; }
+.wd-layer-shoes { bottom: 3%; left: 27%; width: 46%; height: 15%; z-index: 2; }
+.wd-layer-acc { top: 3%; right: 4%; width: 25%; height: 15%; z-index: 4; }
+
+.wd-mirror-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wd-strip { display: flex; flex-direction: column; gap: 6px; }
+.wd-chip-row {
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+}
+.wd-chip-row.on { border-color: var(--acc); }
+.wd-chip-row.is-locked { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
+.wd-chip-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+  background: none; border: none; color: var(--text); text-align: left;
+  padding: 2px; cursor: pointer; font: inherit;
+}
+.wd-chip-ico { font-size: 16px; flex-shrink: 0; }
+.wd-chip-txt { display: flex; flex-direction: column; min-width: 0; }
+.wd-chip-lbl { font-size: 11px; color: var(--mute); font-weight: 600; }
+.wd-chip-val { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-chip-acts { display: flex; gap: 4px; flex-shrink: 0; }
+.wd-mini-arr { width: 26px; height: 28px; padding: 0; font-size: 16px; }
+.wd-pick-none { align-items: center; justify-content: center; border-style: dashed; color: var(--mute); }
 .wd-lock-btn { width: 28px; height: 28px; padding: 0; font-size: 13px; }
 .wd-lock-btn.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); }
-.wd-band-track { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; gap: 8px; align-items: center; }
-.wd-band-arrow {
-  height: 64px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--panel); color: var(--text); font-size: 24px; line-height: 1;
-  cursor: pointer; display: flex; align-items: center; justify-content: center;
-  transition: border-color 0.15s, background 0.15s; padding: 0;
-}
-.wd-band-arrow:hover:not(:disabled) { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 8%, transparent); }
-.wd-band-arrow:disabled { opacity: 0.35; cursor: default; }
-.wd-band-card {
-  position: relative; border: 1.5px dashed var(--line); border-radius: 12px;
-  min-height: 104px; padding: 8px 12px; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  transition: border-color 0.15s, background 0.15s; user-select: none; touch-action: pan-y;
-}
-.wd-band-card:hover { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 5%, transparent); }
-.wd-band-card.filled { border-style: solid; justify-content: flex-start; padding-right: 34px; }
-.wd-band-img { width: 88px; height: 88px; flex: 0 0 88px; border-radius: 10px; }
-.wd-band-img .wd-ph-note { display: none; }
-.wd-band-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.wd-band-name { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wd-band-empty { font-size: 12.5px; color: var(--mute); text-align: center; }
 .wd-swatch-sm { width: 10px; height: 10px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+@media (max-width: 720px) {
+  .wd-mirror-wrap { grid-template-columns: 1fr; }
+  .wd-mirror { max-width: 280px; }
+}
 .wd-slot-x {
   position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%;
   border: 1px solid var(--line); background: var(--panel); color: var(--text);
