@@ -50,8 +50,10 @@
   let bgBusy = false;
   let bgStatusText = '';
   let fitSlots = { outer: '', top: '', bottom: '', shoes: '', acc: '' };
+  let fitLocks = { outer: false, top: false, bottom: false, shoes: false, acc: false };
   let fitPickerCat = '';
   let fitOccFilter = 'all';
+  const FIT_ORDER = ['outer', 'top', 'bottom', 'shoes', 'acc'];
 
   // ---- IndexedDB image storage (separate DB so backup DB stays untouched) ----
   const IDB_NAME = 'ambedo_wardrobe_imgs';
@@ -497,28 +499,66 @@
       ${list.length ? `<div class="wd-grid">${cards}</div>` : `<div class="card mute" style="text-align:center;padding:28px">${E(items.length ? T('wd_no_match') : T('wd_empty'))}</div>`}`;
   }
 
+  function fitPool(cat) {
+    return wd().items.filter(x => hasCat(x, cat) && (fitOccFilter === 'all' || x.occ === fitOccFilter));
+  }
+
+  function stepFit(cat, dir) {
+    const pool = fitPool(cat);
+    if (!pool.length) return;
+    const isOptional = cat === 'outer' || cat === 'acc';
+    const options = isOptional ? ['', ...pool.map(x => x.id)] : pool.map(x => x.id);
+    const curIdx = options.indexOf(fitSlots[cat] || '');
+    const nextIdx = curIdx === -1
+      ? (dir > 0 ? 0 : options.length - 1)
+      : (curIdx + dir + options.length) % options.length;
+    fitSlots[cat] = options[nextIdx];
+    A.render();
+  }
+
   function renderFit() {
     const items = wd().items;
     const itemById = id => items.find(x => x.id === id);
-    const chosen = CATS.map(c => itemById(fitSlots[c.id])).filter(Boolean);
+    const chosen = FIT_ORDER.map(id => itemById(fitSlots[id])).filter(Boolean);
     const harmony = colorHarmony(chosen);
     const gaps = analyzeGaps();
 
-    const slotCard = c => {
-      const it = itemById(fitSlots[c.id]);
-      const active = fitPickerCat === c.id;
-      return `<div class="wd-slot ${active ? 'on' : ''} ${it ? 'filled' : ''}" data-act="wdfitslot" data-cat="${c.id}">
-        <div class="wd-slot-lbl">${c.icon} ${E(T(c.key))}</div>
-        ${it ? `${imgSlotHtml(it, 'wd-slot-img')}
-          <div class="wd-slot-name">${E(it.name)}</div>
-          <button type="button" class="wd-slot-x" data-act="wdfitunpick" data-cat="${c.id}" aria-label="${E(T('del'))}">×</button>`
-          : `<div class="wd-slot-empty">${E(T('wd_fit_slot_empty', T(c.key)))}</div>`}
+    const bandHtml = catId => {
+      const c = CAT_MAP[catId];
+      const pool = fitPool(catId);
+      const it = itemById(fitSlots[catId]);
+      const locked = !!fitLocks[catId];
+      const active = fitPickerCat === catId;
+      const idx = it ? pool.findIndex(x => x.id === it.id) : -1;
+      const isOptional = catId === 'outer' || catId === 'acc';
+      const counter = pool.length ? (idx >= 0 ? `${idx + 1}/${pool.length}` : `—/${pool.length}`) : '0';
+      const hasPrevNext = pool.length > (isOptional ? 0 : 1);
+
+      return `<div class="wd-band ${locked ? 'is-locked' : ''} ${active ? 'on' : ''}" data-cat="${catId}">
+        <div class="wd-band-head">
+          <span class="wd-band-lbl">${c.icon} ${E(T(c.key))}</span>
+          <span class="sub num wd-band-cnt">${E(counter)}</span>
+          <button type="button" class="btn s icon-btn wd-lock-btn ${locked ? 'on' : ''}" data-act="wdfitlock" data-cat="${catId}" title="${E(T(locked ? 'wd_fit_unlock' : 'wd_fit_lock'))}" aria-pressed="${locked}">${locked ? '🔒' : '🔓'}</button>
+        </div>
+        <div class="wd-band-track">
+          <button type="button" class="wd-band-arrow" data-act="wdfitstep" data-cat="${catId}" data-dir="-1" aria-label="Previous" ${!hasPrevNext || locked ? 'disabled' : ''}>‹</button>
+          <div class="wd-band-card ${it ? 'filled' : ''}" data-act="wdfitslot" data-cat="${catId}" data-swipe-cat="${catId}">
+            ${it ? `${imgSlotHtml(it, 'wd-band-img')}
+              <div class="wd-band-info">
+                <b class="wd-band-name">${E(it.name)}</b>
+                <div class="sub wd-meta"><span class="wd-swatch wd-swatch-sm" style="${swatchStyle(it.color)}"></span>${E(colLabel(it.color))} · ${E(occLabel(it.occ))}${it.status === 'wash' ? ' · ' + E(T('wd_st_wash')) : ''}</div>
+              </div>
+              <button type="button" class="wd-slot-x" data-act="wdfitunpick" data-cat="${catId}" aria-label="${E(T('del'))}">×</button>`
+              : `<div class="wd-band-empty">${E(pool.length ? (isOptional ? T('wd_fit_skip') : T('wd_fit_slot_empty', T(c.key))) : T('wd_fit_none_in_cat'))}</div>`}
+          </div>
+          <button type="button" class="wd-band-arrow" data-act="wdfitstep" data-cat="${catId}" data-dir="1" aria-label="Next" ${!hasPrevNext || locked ? 'disabled' : ''}>›</button>
+        </div>
       </div>`;
     };
 
     let pickerHtml = '';
     if (fitPickerCat) {
-      const pool = items.filter(x => hasCat(x, fitPickerCat));
+      const pool = fitPool(fitPickerCat);
       pickerHtml = `<div class="card wd-picker">
         <div class="row sp" style="margin-bottom:8px">
           <b>${E(T('wd_fit_pick_for', catLabel(fitPickerCat)))}</b>
@@ -559,7 +599,7 @@
         <div class="row sp" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
           <div>
             <b>${E(T('wd_fit_title'))}</b>
-            <div class="sub">${E(T('wd_fit_combos', gaps.realCombos))}</div>
+            <div class="sub">${E(T('wd_fit_combos', gaps.realCombos))} · ${E(T('wd_fit_hint'))}</div>
           </div>
           <div class="row" style="gap:6px;flex-wrap:wrap">
             <select id="wd-fit-occ">
@@ -570,22 +610,14 @@
             <button type="button" class="btn s" data-act="wdfitclear">${E(T('wd_fit_clear'))}</button>
           </div>
         </div>
-        <div class="wd-stage-cols">
-          <div class="wd-stage-main">
-            ${slotCard(CAT_MAP.top)}
-            ${slotCard(CAT_MAP.bottom)}
-            ${slotCard(CAT_MAP.shoes)}
-          </div>
-          <div class="wd-stage-side">
-            ${slotCard(CAT_MAP.outer)}
-            ${slotCard(CAT_MAP.acc)}
-            ${harmony ? `<div class="wd-harmony">
-              <div class="row sp"><span class="sub">${E(T('wd_fit_score'))}</span><b class="num">${harmony.score}%</b></div>
-              <div class="bar" style="margin:6px 0"><i style="width:${harmony.score}%"></i></div>
-              <div class="sub" style="font-size:11.5px">${E(harmony.note)}</div>
-            </div>` : ''}
-          </div>
+        <div class="wd-bands">
+          ${FIT_ORDER.map(bandHtml).join('')}
         </div>
+        ${harmony ? `<div class="wd-harmony" style="margin-top:10px">
+          <div class="row sp"><span class="sub">${E(T('wd_fit_score'))}</span><b class="num">${harmony.score}%</b></div>
+          <div class="bar" style="margin:6px 0"><i style="width:${harmony.score}%"></i></div>
+          <div class="sub" style="font-size:11.5px">${E(harmony.note)}</div>
+        </div>` : ''}
         <form data-form="wdfitsave" class="row" style="gap:8px;margin-top:12px">
           <input name="name" class="grow" placeholder="${E(T('wd_fit_name_ph'))}">
           <button type="submit" class="btn p">${E(T('wd_fit_save'))}</button>
@@ -744,7 +776,28 @@
       const fst = document.getElementById('wd-f-status');
       if (fst) fst.onchange = e => { filters.status = e.target.value; A.render(); };
       const focc = document.getElementById('wd-fit-occ');
-      if (focc) focc.onchange = e => { fitOccFilter = e.target.value; };
+      if (focc) focc.onchange = e => { fitOccFilter = e.target.value; A.render(); };
+      if (view) {
+        view.querySelectorAll('[data-swipe-cat]').forEach(el => {
+          let sx = 0, sy = 0;
+          el.addEventListener('touchstart', e => {
+            const t = e.touches && e.touches[0];
+            if (!t) return;
+            sx = t.clientX; sy = t.clientY;
+          }, { passive: true });
+          el.addEventListener('touchend', e => {
+            const cat = el.dataset.swipeCat;
+            if (fitLocks[cat]) return;
+            const t = e.changedTouches && e.changedTouches[0];
+            if (!t) return;
+            const dx = t.clientX - sx;
+            const dy = t.clientY - sy;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+              stepFit(cat, dx < 0 ? 1 : -1);
+            }
+          }, { passive: true });
+        });
+      }
       const ab = document.getElementById('wd-auto-bg');
       if (ab) ab.onchange = e => { autoBgEnabled = e.target.checked; };
       const fi = document.getElementById('wd-photo-in');
@@ -833,21 +886,38 @@
       },
       // Outfit Studio
       wdfitslot: (el, e) => { if (e && e.target.closest('.wd-slot-x')) return false; fitPickerCat = fitPickerCat === el.dataset.cat ? '' : el.dataset.cat; A.render(); return false; },
+      wdfitstep: el => {
+        const cat = el.dataset.cat;
+        if (fitLocks[cat]) return false;
+        stepFit(cat, Number(el.dataset.dir) || 1);
+        return false;
+      },
+      wdfitlock: el => {
+        const cat = el.dataset.cat;
+        fitLocks[cat] = !fitLocks[cat];
+        A.render();
+        return false;
+      },
       wdfitclosepick: () => { fitPickerCat = ''; A.render(); return false; },
       wdfitpick: el => { fitSlots[el.dataset.cat] = el.dataset.id; fitPickerCat = ''; A.render(); return false; },
       wdfitunpick: (el, e) => { if (e) e.stopPropagation(); fitSlots[el.dataset.cat] = ''; A.render(); return false; },
-      wdfitclear: () => { fitSlots = { outer: '', top: '', bottom: '', shoes: '', acc: '' }; fitPickerCat = ''; A.render(); return false; },
+      wdfitclear: () => {
+        FIT_ORDER.forEach(k => { if (!fitLocks[k]) fitSlots[k] = ''; });
+        fitPickerCat = '';
+        A.render();
+        return false;
+      },
       wdfitshuffle: () => {
         const items = wd().items.filter(x => x.status !== 'wash' && (fitOccFilter === 'all' || x.occ === fitOccFilter));
         const pick = cat => {
           const pool = items.filter(x => hasCat(x, cat));
           return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : '';
         };
-        fitSlots.top = pick('top');
-        fitSlots.bottom = pick('bottom');
-        fitSlots.shoes = pick('shoes');
-        fitSlots.outer = Math.random() > 0.4 ? pick('outer') : '';
-        fitSlots.acc = Math.random() > 0.5 ? pick('acc') : '';
+        if (!fitLocks.top) fitSlots.top = pick('top');
+        if (!fitLocks.bottom) fitSlots.bottom = pick('bottom');
+        if (!fitLocks.shoes) fitSlots.shoes = pick('shoes');
+        if (!fitLocks.outer) fitSlots.outer = Math.random() > 0.4 ? pick('outer') : '';
+        if (!fitLocks.acc) fitSlots.acc = Math.random() > 0.5 ? pick('acc') : '';
         fitPickerCat = '';
         A.render();
         return false;

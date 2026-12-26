@@ -1409,6 +1409,42 @@ html.glass.dark .day {
 .wd-slot-img { width: 100%; max-width: 140px; aspect-ratio: 1 / 1; border: none; background: transparent; margin-top: 10px; }
 .wd-slot-name { font-size: 12px; font-weight: 600; text-align: center; margin-top: 4px; }
 .wd-slot-empty { font-size: 12px; color: var(--mute); text-align: center; padding: 14px 8px; }
+.wd-bands { display: flex; flex-direction: column; gap: 10px; max-width: 520px; margin: 0 auto; }
+.wd-band {
+  border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  transition: border-color 0.15s;
+}
+.wd-band.on { border-color: var(--acc); }
+.wd-band.is-locked { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
+.wd-band-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.wd-band-lbl { font-size: 12.5px; font-weight: 600; flex: 1; }
+.wd-band-cnt { font-size: 11.5px; }
+.wd-lock-btn { width: 28px; height: 28px; padding: 0; font-size: 13px; }
+.wd-lock-btn.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); }
+.wd-band-track { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; gap: 8px; align-items: center; }
+.wd-band-arrow {
+  height: 64px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font-size: 24px; line-height: 1;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: border-color 0.15s, background 0.15s; padding: 0;
+}
+.wd-band-arrow:hover:not(:disabled) { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 8%, transparent); }
+.wd-band-arrow:disabled { opacity: 0.35; cursor: default; }
+.wd-band-card {
+  position: relative; border: 1.5px dashed var(--line); border-radius: 12px;
+  min-height: 104px; padding: 8px 12px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  transition: border-color 0.15s, background 0.15s; user-select: none; touch-action: pan-y;
+}
+.wd-band-card:hover { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 5%, transparent); }
+.wd-band-card.filled { border-style: solid; justify-content: flex-start; padding-right: 34px; }
+.wd-band-img { width: 88px; height: 88px; flex: 0 0 88px; border-radius: 10px; }
+.wd-band-img .wd-ph-note { display: none; }
+.wd-band-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wd-band-name { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-band-empty { font-size: 12.5px; color: var(--mute); text-align: center; }
+.wd-swatch-sm { width: 10px; height: 10px; display: inline-block; margin-right: 5px; vertical-align: middle; }
 .wd-slot-x {
   position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%;
   border: 1px solid var(--line); background: var(--panel); color: var(--text);
