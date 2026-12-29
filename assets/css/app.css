@@ -3369,6 +3369,9 @@ html.dark .ppl-tag.gift, :root[data-theme="dark"] .ppl-tag.gift, :root[data-them
   border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
 }
 .gym-type-select { height: 32px; font-size: 12.5px; font-weight: 700; border-radius: 8px; }
+.gym-dur-wrap { width: 108px; padding-left: 7px; }
+.gym-dur-wrap .gym-dur-ico { font-size: 12px; opacity: 0.8; }
+.gym-dur-wrap input { padding-left: 4px; text-align: center; }
 .gym-rest-bar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .gym-rest-badge {
   font-size: 12.5px; padding: 2px 9px; border-radius: 99px; display: none;

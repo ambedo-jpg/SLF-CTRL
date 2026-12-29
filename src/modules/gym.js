@@ -669,7 +669,7 @@
                 <span class="gym-type-pill" style="--tc:${curTypeColor}">${E(log.type)}</span>
               </div>
               <div class="sub num" style="margin-top:3px">
-                ${curExCount} ${E(L('bài', 'exercises'))} · ${curSets} set${curVol ? ` · ${curVol.toLocaleString('vi-VN')} kg` : ''}${cardioMin ? ` · ${cardioMin}${L('p cardio', 'm cardio')}` : ''}
+                ${curExCount} ${E(L('bài', 'exercises'))} · ${curSets} set${curVol ? ` · ${curVol.toLocaleString('vi-VN')} kg` : ''}${cardioMin ? ` · ${cardioMin}${L('p cardio', 'm cardio')}` : ''}${Number(log.duration) > 0 ? ` · ${Number(log.duration)} ${E(L('phút', 'min'))}` : ''}
               </div>
             </div>
             <button class="btn ${log.done ? 'gym-done-btn' : 'p'}" data-act="toggle">${E(log.done ? T('gym_done_btn') : T('gym_mark_done'))}</button>
@@ -680,6 +680,11 @@
               <select data-chg="settype" class="gym-type-select">${types.map(t => `<option value="${E(t)}" ${log.type === t ? 'selected' : ''}>${E(t)}</option>`).join('')}</select>
               <button class="btn s" data-act="tpl">⚡ ${E(T('gym_load_tpl'))}</button>
               <button class="btn s" data-act="copylast" title="${E(L('Lặp lại bài tập & mức tạ buổi gần nhất cùng loại', 'Copy exercises & weights from last matching session'))}">↺ ${E(L('Lặp buổi cũ', 'Repeat last'))}</button>
+              <label class="gym-num-wrap gym-dur-wrap" title="${E(L('Tổng thời gian toàn buổi tập (phút)', 'Total session duration (minutes)'))}">
+                <span class="gym-dur-ico" aria-hidden="true">🕒</span>
+                <input type="number" min="0" step="5" value="${Number(log.duration) > 0 ? Number(log.duration) : ''}" placeholder="0" data-chg="setdur" aria-label="${E(L('Tổng thời gian buổi tập (phút)', 'Total workout duration (minutes)'))}">
+                <span>${E(L('phút', 'min'))}</span>
+              </label>
             </div>
             <div class="gym-rest-bar">
               <span class="sub">⏱ ${E(T('gym_rest'))}</span>
@@ -915,6 +920,7 @@
       },
       toggle: () => { const l = lg(); l.done = !l.done; if (l.done) { A.toast(T('gym_toast_done')); A.celebrate(); } },
       settype: el => { lg().type = el.value; },
+      setdur: el => { lg().duration = el.value === '' ? 0 : Math.max(0, Math.round(Number(el.value) || 0)); },
       tpl: () => {
         const l = lg();
         const res = addExercisesToLog(l, tplFor(l.type));
