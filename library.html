@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/app.css?v=4.0.0">
+<link rel="stylesheet" href="assets/css/app.css?v=4.0.5">
 <style>
   /* Standalone ultra-light Library mode: no wallpaper, no glass blur, locked 60fps scrolling */
   html.standalone-lib,
@@ -114,6 +114,7 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#view">Bỏ qua tới nội dung</a>
 <div class="lib-shell">
   <header class="lib-top">
     <div class="lib-top-l">
@@ -133,9 +134,9 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="src/core/i18n.js?v=4.0.0"></script>
-<script src="src/core/store.js?v=4.0.0"></script>
-<script src="src/core/ui.js?v=4.0.0"></script>
+<script src="src/core/i18n.js?v=4.0.4"></script>
+<script src="src/core/store.js?v=4.0.2"></script>
+<script src="src/core/ui.js?v=4.0.2"></script>
 <script src="src/core/sync.js?v=4.0.0"></script>
 <script src="src/modules/books.js?v=4.0.0"></script>
 <script>
@@ -143,7 +144,6 @@
     const root = document.documentElement;
     root.classList.add('standalone-lib');
     // Force standalone library to skip glass/wallpaper rendering for maximum smoothness
-    const baseApplyGlass = A.applyGlass;
     A.applyGlass = () => {
       root.classList.remove('glass');
       root.classList.add('no-bg-img');
@@ -168,15 +168,29 @@
       if (A.sync) A.sync.refreshBadge();
       const brand = document.querySelector('.lib-brand span');
       if (brand) brand.textContent = A.lang() === 'en' ? 'Library' : 'Thư viện';
+      const back = document.querySelector('.lib-back');
+      if (back) back.title = A.lang() === 'en' ? 'Back to Ambedo' : 'Quay lại Ambedo';
+      const skip = document.querySelector('.skip');
+      if (skip) skip.textContent = A.lang() === 'en' ? 'Skip to content' : 'Bỏ qua tới nội dung';
       const thLbl = document.querySelector('.lib-theme-lbl');
       if (thLbl) thLbl.textContent = A.lang() === 'en' ? 'Theme' : 'Giao diện';
       document.title = (A.lang() === 'en' ? 'Library' : 'Thư viện') + ' · Ambedo';
     };
     const ACCENTS = ['', '#ea580c', '#2563eb', '#059669', '#7c3aed', '#e11d48', '#d97706', '#0d9488'];
+    function closeLibThemePop(restoreFocus) {
+      const pop = document.getElementById('lib-theme-pop');
+      const btn = document.getElementById('lib-theme-btn');
+      if (!pop) return;
+      pop.remove();
+      if (btn) {
+        btn.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) btn.focus();
+      }
+    }
     function openLibThemePop() {
       let pop = document.getElementById('lib-theme-pop');
       const btn = document.getElementById('lib-theme-btn');
-      if (pop) { pop.remove(); if (btn) btn.setAttribute('aria-expanded', 'false'); return; }
+      if (pop) { closeLibThemePop(true); return; }
       const en = A.lang() === 'en', L = (v, e) => en ? e : v;
       const curTheme = A.state.theme || 'light';
       const curAcc = A.state.accent || '';
@@ -219,9 +233,11 @@
       `;
       document.body.appendChild(pop);
       if (btn) btn.setAttribute('aria-expanded', 'true');
+      const closeBtn = pop.querySelector('#lib-theme-close');
+      if (closeBtn) closeBtn.focus();
       const refresh = () => { A.save(); A.applyTheme(); const open = document.getElementById('lib-theme-pop'); if (open) { open.remove(); openLibThemePop(); } };
       pop.onclick = ev => {
-        if (ev.target.closest('#lib-theme-close')) { pop.remove(); if (btn) btn.setAttribute('aria-expanded', 'false'); return; }
+        if (ev.target.closest('#lib-theme-close')) { closeLibThemePop(true); return; }
         const th = ev.target.closest('[data-lth]');
         if (th) { A.state.theme = th.dataset.lth; return refresh(); }
         const ac = ev.target.closest('[data-lacc]');
@@ -237,10 +253,10 @@
     document.addEventListener('click', ev => {
       if (ev.target.closest('#lib-theme-btn')) { ev.stopPropagation(); return openLibThemePop(); }
       const pop = document.getElementById('lib-theme-pop');
-      if (pop && !pop.contains(ev.target)) { pop.remove(); const b = document.getElementById('lib-theme-btn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+      if (pop && !pop.contains(ev.target)) closeLibThemePop(false);
     });
     document.addEventListener('keydown', ev => {
-      if (ev.key === 'Escape') { const pop = document.getElementById('lib-theme-pop'); if (pop) { pop.remove(); const b = document.getElementById('lib-theme-btn'); if (b) b.setAttribute('aria-expanded', 'false'); } }
+      if (ev.key === 'Escape') closeLibThemePop(true);
     });
     A.go = id => {
       if (id === 'books') return A.render();

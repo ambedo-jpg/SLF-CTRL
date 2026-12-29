@@ -42,7 +42,7 @@
       const cells = U.monthGrid(ym).map(c => {
         const e = entryOf(c.date);
         const tag = e.n > 0 ? `<span class="tag ${e.type === 'club' ? 'club' : ''}">${e.n} ${E(T('ts_unit'))}</span>` : '';
-        return `<div class="day ${c.inMonth ? '' : 'out'} ${c.date === U.today() ? 'today' : ''} ${c.date === sel ? 'sel' : ''}" data-act="pick" data-d="${c.date}">
+        return `<div class="day ${c.inMonth ? '' : 'out'} ${c.date === U.today() ? 'today' : ''} ${c.date === sel ? 'sel' : ''}" data-act="pick" data-d="${c.date}" role="button" tabindex="0" aria-pressed="${c.date === sel}" aria-label="${E(c.date)}${e.n > 0 ? ' · ' + e.n + ' ' + E(T('ts_unit')) : ''}">
           <span class="dnum">${c.day}</span>${tag}
         </div>`;
       }).join('');
@@ -50,9 +50,9 @@
       return `
       <div class="row sp" style="margin-bottom:12px">
         <div class="row">
-          <button class="btn s" data-act="mprev">‹</button>
+          <button class="btn s" data-act="mprev" aria-label="${A.lang() === 'en' ? 'Previous month' : 'Tháng trước'}">‹</button>
           <b>${E(U.monthLabel(ym))}</b>
-          <button class="btn s" data-act="mnext">›</button>
+          <button class="btn s" data-act="mnext" aria-label="${A.lang() === 'en' ? 'Next month' : 'Tháng sau'}">›</button>
         </div>
         <button class="btn s" data-act="gotoday">${E(T('today'))}</button>
       </div>

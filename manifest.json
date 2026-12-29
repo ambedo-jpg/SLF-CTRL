@@ -1,7 +1,7 @@
 {
   "name": "Ambedo",
   "short_name": "Ambedo",
-  "description": "Chi tiêu, chấm công, gym, học tiếng: gọn trong một app.",
+  "description": "Chi tiêu, lịch trình, nhật ký, mục tiêu, chấm công, gym, tủ đồ, mối quan hệ và thư viện: gọn trong một app.",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",

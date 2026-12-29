@@ -305,7 +305,7 @@
         const tag = l && l.done
           ? `<span class="gym-cal-tag done">✓ ${E(t)}</span>`
           : (!isRest(t) ? `<span class="gym-cal-tag" style="--tc:${tc}">${E(t)}</span>` : '');
-        return `<div class="day gym-day ${c.inMonth ? '' : 'out'} ${c.date === U.today() ? 'today' : ''} ${c.date === sel ? 'sel' : ''} ${l && l.done ? 'is-done' : ''}" data-act="pick" data-d="${c.date}">
+        return `<div class="day gym-day ${c.inMonth ? '' : 'out'} ${c.date === U.today() ? 'today' : ''} ${c.date === sel ? 'sel' : ''} ${l && l.done ? 'is-done' : ''}" data-act="pick" data-d="${c.date}" role="button" tabindex="0" aria-pressed="${c.date === sel}" aria-label="${E(c.date)}${!isRest(t) ? ' · ' + E(t) : ''}${l && l.done ? ' ✓' : ''}">
           <div class="gym-day-top">
             <span class="dnum">${c.day}</span>
             ${hasHabit ? `<span class="gym-habit-dot" title="${E(L('Đạt mục tiêu bước hoặc nước', 'Hit step or water goal'))}"></span>` : ''}

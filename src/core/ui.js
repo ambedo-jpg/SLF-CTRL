@@ -276,7 +276,8 @@
 
   // Rebuild the focused control after a full re-render so keyboard/typing flow isn't lost.
   function focusKey(el) {
-    if (!el || el === document.body || !$('#view').contains(el)) return null;
+    const view = $('#view');
+    if (!el || el === document.body || !view || !view.contains(el)) return null;
     const attrs = ['name', 'data-chg', 'data-act', 'data-id', 'data-v', 'data-go'].filter(a => el.hasAttribute(a));
     if (!attrs.length) return null;
     return { sel: el.tagName.toLowerCase() + attrs.map(a => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join(''), start: el.selectionStart, end: el.selectionEnd };
@@ -422,9 +423,15 @@
     const tag = (el.tagName || '').toUpperCase();
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
   }
+  function closeShortcutsModal(skipRestore) {
+    const m = $('#kbd-modal'); if (!m) return;
+    const prev = m._prev; m.remove();
+    if (!skipRestore && prev && prev.focus) prev.focus();
+  }
   function openShortcutsModal() {
     let m = $('#kbd-modal');
-    if (m) { m.remove(); return; }
+    if (m) { closeShortcutsModal(); return; }
+    const prevFocus = document.activeElement;
     const en = A.lang() === 'en';
     const L = (vi, e) => en ? e : vi;
     const rows = [
@@ -449,7 +456,10 @@
       <div class="sub" style="margin-top:12px">${E(L('Mẹo: Trong Ctrl+K bạn có thể gõ chi tiêu nhanh (vd: "cafe 35k"), "+250ml", hoặc tìm sách/mục tiêu/sự kiện.', 'Tip: In Ctrl+K you can type a quick expense (e.g. "coffee 35k"), "+250ml", or search books, goals & events.'))}</div>
     </div>`;
     document.body.appendChild(m);
-    m.onclick = ev => { if (ev.target === m || ev.target.closest('#kbd-close')) m.remove(); };
+    m._prev = prevFocus;
+    const closeBtn = m.querySelector('#kbd-close');
+    if (closeBtn) closeBtn.focus();
+    m.onclick = ev => { if (ev.target === m || ev.target.closest('#kbd-close')) closeShortcutsModal(); };
   }
   A.openShortcuts = openShortcutsModal;
 
@@ -481,7 +491,7 @@
     const en = A.lang() === 'en';
     const L = (vi, e) => en ? e : vi;
     const looksLikeExpense = /\d+(?:[.,]\d+)?\s*(k|tr|m)?\b/i.test(q) && q.trim().split(/\s+/).length >= 2;
-    if (looksLikeExpense && A.mods.finance) out.push({ icon: 'plus', label: A.t('pal_add_expense', q.trim()), run: () => { A.mods.finance.on.quick({ q: q.trim() }); A.save(); A.render(); } });
+    if (looksLikeExpense && A.mods.finance) out.push({ icon: 'plus', label: A.t('pal_add_expense', q.trim()), run: () => { if (A.mods.finance.on.quick({ q: q.trim() }) !== false) { A.save(); A.render(); } } });
     out.push({ icon: 'droplet', label: L('Uống nước +250ml', 'Add water +250ml'), keys: 'water nuoc uong 250ml', run: addWaterWithUndo });
     out.push({ icon: 'menu', label: L('Thu gọn / mở rộng thanh bên', 'Toggle sidebar'), keys: 'sidebar menu panel', kbd: 'Ctrl+\\', run: toggleSide });
     out.push({ icon: 'library', label: L('Mở Thư viện (trang riêng)', 'Open Library (standalone)'), keys: 'library thu vien sach phim nhac books movies', run: () => { location.href = 'library.html'; } });
@@ -551,11 +561,13 @@
         html += `<div class="pal-sec">${E(title)}</div>` + arr.map((it, i) => {
           const on = offset + i === idx;
           const tail = it.kbd ? `<kbd class="kbd">${E(it.kbd)}</kbd>` : (it.hint ? `<span class="pal-hint">${E(it.hint)}</span>` : '');
-          return `<button type="button" class="nav pal-row ${on ? 'on' : ''}" role="option" aria-selected="${on}" data-pi="${offset + i}"><span class="pal-row-l"><span class="ico">${it.html}</span><span class="lbl">${E(it.label)}</span></span>${tail}</button>`;
+          return `<button type="button" id="pal-opt-${offset + i}" class="nav pal-row ${on ? 'on' : ''}" role="option" aria-selected="${on}" data-pi="${offset + i}"><span class="pal-row-l"><span class="ico">${it.html}</span><span class="lbl">${E(it.label)}</span></span>${tail}</button>`;
         }).join('');
       });
       idx = Math.min(idx, Math.max(0, items.length - 1));
       box.innerHTML = items.length ? html : `<div class="sub" style="padding:10px">${E(A.t('pal_empty'))}</div>`;
+      if (items.length) inp.setAttribute('aria-activedescendant', `pal-opt-${idx}`);
+      else inp.removeAttribute('aria-activedescendant');
       const on = box.querySelector('.nav.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     };
     const pick = i => { const it = items[i]; if (!it) return; closePalette(true); it.run(); };
@@ -579,7 +591,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return openPalette(); }
     if ((e.ctrlKey || e.metaKey) && e.key === '\\') { e.preventDefault(); return toggleSide(); }
     if (e.key === 'Escape') {
-      const km = $('#kbd-modal'); if (km) km.remove();
+      closeShortcutsModal();
       closePalette();
       $('#side').classList.remove('open');
       return;
@@ -619,8 +631,8 @@
         if (todayBtn) { e.preventDefault(); todayBtn.click(); return; }
       }
     }
-    // Make non-button clickable cards keyboard-operable
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-go][tabindex], .card[data-act][tabindex]')) { e.preventDefault(); e.target.click(); }
+    // Make non-button clickable cards and calendar cells keyboard-operable
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-go][tabindex], [role="button"][data-act][tabindex], .card[data-act][tabindex], .day[data-act][tabindex]')) { e.preventDefault(); e.target.click(); }
   });
 
   // Manifest shortcuts: ?go=finance

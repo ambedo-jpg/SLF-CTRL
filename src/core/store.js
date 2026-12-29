@@ -259,36 +259,4 @@ window.A = window.A || { mods: {}, util: {} };
     return cells;
   };
   U.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  U.speak = (text, lang) => {
-    try {
-      if (!window.speechSynthesis) return A.toast(A.t('no_speech'));
-      const u = new SpeechSynthesisUtterance(text); u.lang = lang || 'es-ES'; u.rate = 0.85;
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
-    } catch (e) {}
-  };
-
-  // SM-2 rút gọn
-  U.srsReview = (store, id, q) => {
-    const c = store[id] || { ef: 2.5, n: 0, iv: 0, due: today(), seen: 0 };
-    c.seen++;
-    if (q < 3) { c.n = 0; c.iv = 1; }
-    else {
-      c.n++; c.iv = c.n === 1 ? 1 : c.n === 2 ? 3 : Math.round(c.iv * c.ef);
-      c.ef = Math.max(1.3, c.ef + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
-    }
-    c.due = q < 3 ? today() : U.addDays(today(), c.iv);
-    store[id] = c; return c;
-  };
-  U.dueIds = (store, ids, limitNew) => {
-    const t = today(); const due = [], fresh = [];
-    ids.forEach(id => { const c = store[id]; if (!c) fresh.push(id); else if (c.due <= t) due.push(id); });
-    return due.concat(fresh.slice(0, limitNew));
-  };
-  U.bump = (key, xp) => {
-    const s = A.state[key]; const t = today();
-    s.history[t] = (s.history[t] || 0) + (xp || 1);
-    if (s.last !== t) { s.streak = s.last === U.addDays(t, -1) ? s.streak + 1 : 1; s.last = t; }
-    if (key === 'es') s.xp += xp || 1;
-  };
-  U.streakNow = key => { const s = A.state[key]; return (s.last === today() || s.last === U.addDays(today(), -1)) ? s.streak : 0; };
 })(window.A);
