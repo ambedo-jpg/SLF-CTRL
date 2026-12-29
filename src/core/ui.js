@@ -345,6 +345,7 @@
       if (el) { el.focus({ preventScroll: true }); try { if (fk.start != null) el.setSelectionRange(fk.start, fk.end); } catch (e) {} }
     }
     $('#side').classList.remove('open');
+    document.body.classList.remove('side-open');
     if (A.sync) A.sync.refreshBadge();
   };
 
@@ -362,14 +363,22 @@
     const go = e.target.closest('[data-go]');
     if (go) { closePalette(); return A.go(go.dataset.go); }
     if (e.target.closest('#menu')) {
-      if (window.innerWidth <= 780) return $('#side').classList.toggle('open');
+      if (window.innerWidth <= 780) {
+        const open = $('#side').classList.toggle('open');
+        document.body.classList.toggle('side-open', open);
+        return;
+      }
       ui.sideCollapsed = !ui.sideCollapsed;
       A.saveUI();
       $('#app').classList.toggle('side-collapsed', ui.sideCollapsed);
       const mb = $('#menu'); if (mb) mb.setAttribute('aria-expanded', String(!ui.sideCollapsed));
       return;
     }
-    if (e.target.closest('#side-backdrop')) return $('#side').classList.remove('open');
+    if (e.target.closest('#side-backdrop')) {
+      $('#side').classList.remove('open');
+      document.body.classList.remove('side-open');
+      return;
+    }
     if (e.target.closest('#lang-btn')) {
       A.state.lang = A.lang() === 'vi' ? 'en' : 'vi';
       A.save(); A.toast(A.t('lang_changed')); return A.render();
@@ -407,7 +416,11 @@
   }
 
   function toggleSide() {
-    if (window.innerWidth <= 780) return $('#side').classList.toggle('open');
+    if (window.innerWidth <= 780) {
+      const open = $('#side').classList.toggle('open');
+      document.body.classList.toggle('side-open', open);
+      return;
+    }
     ui.sideCollapsed = !ui.sideCollapsed;
     A.saveUI();
     $('#app').classList.toggle('side-collapsed', ui.sideCollapsed);
@@ -593,7 +606,10 @@
     if (e.key === 'Escape') {
       closeShortcutsModal();
       closePalette();
+      const qm = $('.gc-backdrop [data-act="qmodal_close"]');
+      if (qm) qm.click();
       $('#side').classList.remove('open');
+      document.body.classList.remove('side-open');
       return;
     }
     if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) {

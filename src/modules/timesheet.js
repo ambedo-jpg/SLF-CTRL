@@ -86,7 +86,7 @@
         </div>
         <div class="row" style="margin-top:10px">
           <span class="sub">${E(T('ts_quick_set'))}</span>
-          ${[0, 1, 2, 3, 4, 5, 6].map(v => `<button type="button" class="btn s ${cur.n === v ? 'on' : ''}" data-act="qset" data-v="${v}">${v}</button>`).join('')}
+          ${[0, 1, 2, 3, 4, 5, 6].map(v => `<button type="button" class="btn s ${cur.n === v && v > 0 ? 'on' : ''}" data-act="qset" data-v="${v}">${v}</button>`).join('')}
         </div>
       </form>
 

@@ -55,20 +55,20 @@
         const monthlyHint = (!x.completed && remBudget > 0 && dlDays !== null && dlDays >= 30)
           ? ` · ${E(L('~', '~'))}${U.vnd(Math.ceil(remBudget / (dlDays / 30)))}${E(L('/tháng', '/mo'))}`
           : '';
-        return `<div class="card goal-card" draggable="${mod.filter === 'all' ? 'true' : 'false'}" data-gidx="${realIdx}">
+        return `<div class="card goal-card ${x.completed ? 'is-done' : ''}" draggable="${mod.filter === 'all' ? 'true' : 'false'}" data-gidx="${realIdx}">
           <div class="row sp">
             <div class="row" style="gap:6px;min-width:0;flex:1">
               <span class="drag-handle" title="${E(T('goal_drag_hint'))}" aria-hidden="true">⋮⋮</span>
               <span class="rank-badge num">#${realIdx + 1}</span>
-              <b style="${x.completed ? 'text-decoration:line-through;opacity:.55' : ''};overflow-wrap:anywhere">${E(x.title)}</b>
+              <b style="${x.completed ? 'text-decoration:line-through;opacity:.65' : ''};overflow-wrap:anywhere">${E(x.title)}</b>
               ${dlBadge}
             </div>
             <span class="row" style="gap:4px">
               <button class="btn s icon-btn" data-act="gup" data-i="${realIdx}" ${realIdx === 0 ? 'disabled' : ''} title="${E(T('goal_move_up'))}" aria-label="${E(T('goal_move_up'))}">↑</button>
               <button class="btn s icon-btn" data-act="gdown" data-i="${realIdx}" ${realIdx === g.length - 1 ? 'disabled' : ''} title="${E(T('goal_move_down'))}" aria-label="${E(T('goal_move_down'))}">↓</button>
               <button class="btn s icon-btn" data-act="gedit" data-id="${x.id}" title="${E(T('edit'))}" aria-label="${E(T('edit'))}">✎</button>
-              <button class="btn s" data-act="gdone" data-id="${x.id}">${x.completed ? '↺' : '✓'}</button>
-              <button class="btn s" data-act="gdel" data-id="${x.id}">✕</button>
+              <button class="btn s ${x.completed ? 'on' : ''}" data-act="gdone" data-id="${x.id}" aria-label="${E(x.completed ? L('Bỏ hoàn thành', 'Mark active') : L('Hoàn thành', 'Mark done'))}">${x.completed ? '↺' : '✓'}</button>
+              <button class="btn s danger" data-act="gdel" data-id="${x.id}" aria-label="${E(L('Xóa', 'Delete'))}">✕</button>
             </span>
           </div>
           <div class="sub" style="margin-top:6px">${E(T('goal_rank', realIdx + 1))} · ${E(x.type)} · ${E(x.category)}${x.deadline ? ' · ' + E(x.deadline) : ''}${monthlyHint}</div>
@@ -92,7 +92,7 @@
       </form>
       <div class="tabs">${fTabs.map(([id, lbl]) => `<button type="button" class="btn s ${mod.filter === id ? 'on' : ''}" data-act="gfilter" data-v="${id}">${E(lbl)}</button>`).join('')}</div>
       ${mod.filter === 'all' && g.length > 1 ? `<div class="sub" style="margin:-4px 2px 10px">${E(T('goal_drag_hint'))}</div>` : ''}
-      <div id="goal-list">${shown.map(card).join('') || `<div class="card mute">${E(T('goal_empty'))}</div>`}</div>`;
+      <div id="goal-list">${shown.map(card).join('') || `<div class="card empty-state"><div class="empty-state-ico">🎯</div><div class="empty-state-title">${E(T('goal_empty'))}</div><div class="empty-state-sub">${E(mod.filter === 'all' ? L('Thêm mục tiêu đầu tiên ở thanh phía trên để bắt đầu theo dõi.', 'Add your first goal above to start tracking progress.') : L('Không có mục tiêu nào khớp bộ lọc hiện tại.', 'No goals match the current filter.'))}</div></div>`}</div>`;
     },
     after() {
       const box = document.getElementById('goal-list');

@@ -125,7 +125,7 @@
     const custom = s.customQuotes || [];
     const hlCount = ((s.books && Array.isArray(s.books.items)) ? s.books.items : []).reduce((a, b) => a + ((b.highlights || []).length), 0);
     return `<div class="gc-backdrop" data-act="qmodal_bg">
-      <div class="card gc-modal gc-set-modal">
+      <div class="card gc-modal gc-set-modal" role="dialog" aria-modal="true" aria-label="Quote of the Day">
         <div class="row sp" style="margin-bottom:10px">
           <h2 style="margin:0">✨ ${E(L('Quote of the Day', 'Quote of the Day'))}</h2>
           <button type="button" class="btn s icon-btn" data-act="qmodal_close" aria-label="Close">✕</button>
@@ -197,7 +197,7 @@
       <div class="card home-wcard ${customizing ? 'is-edit' : ''}" data-go="${go}" data-wid="${id}" ${customizing ? 'draggable="true"' : 'tabindex="0" role="link"'}>
         <div class="row sp home-whead">
           <div class="sub">${A.mods[go] ? A.tabIcon(A.mods[go], 15) : ''} ${E(title)}</div>
-          ${extra || ''}
+          ${customizing ? '<span class="drag-handle" aria-hidden="true">⋮⋮</span>' : (extra || '')}
         </div>
         <div class="big num home-wbig">${big}</div>
         <div class="sub home-wsub">${sub}</div>
