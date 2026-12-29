@@ -17,16 +17,30 @@
     { id: 'other', icon: '🌿', vi: 'Khác', en: 'Other', color: '#64748b' }
   ];
 
-  const INT_TYPES = [
-    { id: 'meet', icon: '☕', vi: 'Gặp mặt', en: 'Meetup' },
-    { id: 'call', icon: '📞', vi: 'Gọi điện', en: 'Call' },
-    { id: 'msg', icon: '💬', vi: 'Nhắn tin', en: 'Message' },
-    { id: 'gift', icon: '🎁', vi: 'Tặng quà', en: 'Gift' }
+  const DOODLE_AVATARS = [
+    { id: '', label: 'Chữ cái', labelEn: 'Initials', svg: '' },
+    { id: 'smile', label: 'Cười tươi', labelEn: 'Happy', svg: `<circle cx="14.5" cy="17" r="1.8" fill="currentColor"/><circle cx="25.5" cy="17" r="1.8" fill="currentColor"/><circle cx="11.5" cy="22" r="2.2" fill="rgba(255,255,255,.28)"/><circle cx="28.5" cy="22" r="2.2" fill="rgba(255,255,255,.28)"/><path d="M14 23.5c1.8 4 10.2 4 12 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>` },
+    { id: 'wink', label: 'Nháy mắt', labelEn: 'Wink', svg: `<circle cx="14.5" cy="17.5" r="1.8" fill="currentColor"/><path d="M23 17.5q2.5-3 5 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M14 23.5c2 3.8 9.5 3.6 12-.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M28 11l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" fill="currentColor"/>` },
+    { id: 'cat', label: 'Mèo', labelEn: 'Cat', svg: `<path d="M10 21V10l6.5 5h7L30 10v11c0 6-4.5 10-10 10s-10-4-10-10z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16" cy="20" r="1.5" fill="currentColor"/><circle cx="24" cy="20" r="1.5" fill="currentColor"/><path d="M18.2 23.5l1.8 1.6 1.8-1.6M7 21h4M29 21h4M7.5 24.5l3.5-1M32.5 24.5l-3.5-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` },
+    { id: 'bear', label: 'Gấu', labelEn: 'Bear', svg: `<circle cx="11.5" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="28.5" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="22" r="9.5" fill="var(--p-c, #2563eb)" stroke="currentColor" stroke-width="2.2"/><circle cx="16.5" cy="19.5" r="1.5" fill="currentColor"/><circle cx="23.5" cy="19.5" r="1.5" fill="currentColor"/><ellipse cx="20" cy="24.5" rx="3.4" ry="2.6" fill="rgba(255,255,255,.22)"/><circle cx="20" cy="23.3" r="1.2" fill="currentColor"/>` },
+    { id: 'bunny', label: 'Thỏ', labelEn: 'Bunny', svg: `<ellipse cx="15" cy="11.5" rx="2.8" ry="6.2" transform="rotate(-10 15 11.5)" fill="none" stroke="currentColor" stroke-width="2.1"/><ellipse cx="25" cy="11.5" rx="2.8" ry="6.2" transform="rotate(10 25 11.5)" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="20" cy="24" r="8.2" fill="var(--p-c, #2563eb)" stroke="currentColor" stroke-width="2.1"/><circle cx="17" cy="22.5" r="1.4" fill="currentColor"/><circle cx="23" cy="22.5" r="1.4" fill="currentColor"/><path d="M18.2 26q1.8 1.8 3.6 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>` },
+    { id: 'frog', label: 'Ếch', labelEn: 'Frog', svg: `<circle cx="13.5" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="26.5" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="13.5" cy="14" r="1.4" fill="currentColor"/><circle cx="26.5" cy="14" r="1.4" fill="currentColor"/><ellipse cx="20" cy="23.5" rx="10.5" ry="7.2" fill="var(--p-c, #2563eb)" stroke="currentColor" stroke-width="2.2"/><path d="M14.5 24c2.2 2.8 8.8 2.8 11 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>` },
+    { id: 'glasses', label: 'Kính tròn', labelEn: 'Glasses', svg: `<circle cx="14.5" cy="19" r="4.5" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="25.5" cy="19" r="4.5" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M19 19h2M8 18h2M30 18h2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="14.5" cy="19" r="1.3" fill="currentColor"/><circle cx="25.5" cy="19" r="1.3" fill="currentColor"/><path d="M16 26.5c1.8 1.8 6.2 1.8 8 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>` },
+    { id: 'flower', label: 'Hoa cúc', labelEn: 'Daisy', svg: `<circle cx="20" cy="11.5" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="28.5" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="11.5" cy="20" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="28.5" cy="20" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="5.5" fill="var(--p-c, #2563eb)" stroke="currentColor" stroke-width="2"/><circle cx="18.2" cy="19.2" r="1" fill="currentColor"/><circle cx="21.8" cy="19.2" r="1" fill="currentColor"/><path d="M18.2 21.8q1.8 1.4 3.6 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>` },
+    { id: 'cloud', label: 'Mây vui', labelEn: 'Cloud', svg: `<path d="M12.5 27h16a5 5 0 0 0 .4-9.98A7 7 0 0 0 15 15a5.5 5.5 0 0 0-2.5 12z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="17" cy="21" r="1.3" fill="currentColor"/><circle cx="23.5" cy="21" r="1.3" fill="currentColor"/><path d="M18.5 23.6q1.8 1.4 3.5 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>` },
+    { id: 'coffee', label: 'Cà phê', labelEn: 'Coffee', svg: `<path d="M11 17h15v8a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6v-8z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M26 19h2.2a2.8 2.8 0 0 1 0 5.6H26" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M15.5 13c0-1.6 1.5-1.6 1.5-3.2M20.5 13c0-1.6 1.5-1.6 1.5-3.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="16" cy="22" r="1.2" fill="currentColor"/><circle cx="21" cy="22" r="1.2" fill="currentColor"/><path d="M17 25q1.5 1.2 3 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>` },
+    { id: 'ghost', label: 'Ma cute', labelEn: 'Ghost', svg: `<path d="M12 29V18a8 8 0 0 1 16 0v11l-2.7-2-2.6 2-2.7-2-2.7 2-2.6-2L12 29z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="17" cy="18.5" r="1.5" fill="currentColor"/><circle cx="23" cy="18.5" r="1.5" fill="currentColor"/><ellipse cx="20" cy="22.5" rx="1.6" ry="2" fill="currentColor"/>` },
+    { id: 'heart', label: 'Trái tim', labelEn: 'Heart', svg: `<path d="M20 30s-10-6.2-10-13a5.8 5.8 0 0 1 10-4 5.8 5.8 0 0 1 10 4c0 6.8-10 13-10 13z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16.5" cy="18.5" r="1.2" fill="currentColor"/><circle cx="23.5" cy="18.5" r="1.2" fill="currentColor"/><path d="M18 21.5q2 1.6 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>` }
   ];
 
   const L = (vi, en) => (A.lang && A.lang() === 'en') ? en : vi;
   const gMeta = id => GROUPS.find(g => g.id === id) || GROUPS[GROUPS.length - 1];
-  const intMeta = id => INT_TYPES.find(t => t.id === id) || INT_TYPES[0];
+  const doodleOf = id => DOODLE_AVATARS.find(a => a.id === id && a.svg);
+  function avatarInner(p, fallbackName) {
+    const d = p && doodleOf(p.avatar);
+    if (d) return `<svg class="ppl-doodle" viewBox="0 0 40 40" aria-hidden="true">${d.svg}</svg>`;
+    return `<span>${E(initials((p && p.name) || fallbackName || '?'))}</span>`;
+  }
 
   function ensurePeople() {
     const s = S();
@@ -128,7 +142,7 @@
     filter: 'all',
     sort: 'birthday',
     search: '',
-    modal: null, // { mode: 'new'|'edit', id, tab: 'info'|'log', draft }
+    modal: null, // { mode: 'new'|'edit', id, draft }
 
     subtitle() {
       const list = ensurePeople();
@@ -213,7 +227,7 @@
         <div class="ppl-spot-list">
           ${upcoming.slice(0, 6).map(({ p, b }) => `
             <button type="button" class="ppl-spot-pill ${b.isToday ? 'is-today' : b.verySoon ? 'is-soon' : ''}" data-act="ppl_edit" data-id="${E(p.id)}">
-              <span class="ppl-spot-av" style="background:${E(p.color || gMeta(p.group).color)}">${E(initials(p.name))}</span>
+              <span class="ppl-spot-av" style="--p-c:${E(p.color || gMeta(p.group).color)};background:${E(p.color || gMeta(p.group).color)}">${avatarInner(p)}</span>
               <b>${E(p.name)}</b>
               <span class="num">${E(b.isToday ? L('Hôm nay!', 'Today!') : `${b.daysLeft}d`)}</span>
             </button>
@@ -282,7 +296,7 @@
         <div class="ppl-card-top">
           <button type="button" class="ppl-card-id" data-act="ppl_edit" data-id="${E(p.id)}">
             <div class="ppl-avatar">
-              <span>${E(initials(p.name))}</span>
+              ${avatarInner(p)}
             </div>
             <div class="ppl-id-meta">
               <div class="ppl-name">${E(p.name)}</div>
@@ -325,25 +339,20 @@
       const m = mod.modal;
       const d = m.draft;
       const isEdit = m.mode === 'edit';
-      const person = isEdit ? ensurePeople().find(x => x.id === m.id) : null;
       const col = d.color || gMeta(d.group).color;
-      const logs = person && Array.isArray(person.interactions) ? person.interactions.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))) : [];
       const b = birthdayInfo(d.birthday);
       const socHref = safeSocialHref(d.social);
+      const curAv = d.avatar || '';
 
       const header = `<div class="ppl-modal-head" style="--p-c:${E(col)}">
         <div class="ppl-modal-hero">
-          <div class="ppl-avatar lg"><span>${E(initials(d.name || '?'))}</span></div>
+          <div class="ppl-avatar lg">${avatarInner(d, '?')}</div>
           <div style="min-width:0;flex:1">
             <h2 style="margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(isEdit ? (d.name || L('Chi tiết liên hệ', 'Contact')) : L('Thêm người mới', 'New contact'))}</h2>
             <div class="sub">${E(d.relation || L(gMeta(d.group).vi, gMeta(d.group).en))}${b ? ` · 🎂 ${E(b.label)}${b.isToday ? ' 🎉' : ` (${b.daysLeft}d)`}` : ''}</div>
           </div>
           <button type="button" class="btn s icon-btn" data-act="ppl_modal_close" aria-label="Close">✕</button>
         </div>
-        ${isEdit ? `<div class="ppl-mtabs">
-          <button type="button" class="ppl-mtab ${m.tab === 'info' ? 'on' : ''}" data-act="ppl_mtab" data-v="info">${E(L('Thông tin & Quà tặng', 'Profile & Gifts'))}</button>
-          <button type="button" class="ppl-mtab ${m.tab === 'log' ? 'on' : ''}" data-act="ppl_mtab" data-v="log">${E(L('Nhật ký gặp gỡ', 'Timeline'))} <span class="ppl-cnt num">${logs.length}</span></button>
-        </div>` : ''}
       </div>`;
 
       const infoBody = `<form data-form="ppl_save" class="ppl-mform">
@@ -420,6 +429,16 @@
           <textarea name="notes" rows="2" style="width:100%" data-chg="ppl_draft" data-k="notes" placeholder="${E(L('Kỷ niệm, điều cần nhớ khi gặp…', 'Memories, things to remember…'))}">${E(d.notes || '')}</textarea>
         </label>
 
+        <div class="field" style="margin-bottom:10px">${E(L('Chọn avatar doodle', 'Choose doodle avatar'))}
+          <div class="ppl-av-grid" style="--p-c:${E(col)}">
+            ${DOODLE_AVATARS.map(av => `
+              <button type="button" class="ppl-av-opt ${curAv === av.id ? 'on' : ''}" data-act="ppl_avatar" data-v="${E(av.id)}" title="${E(L(av.label, av.labelEn))}" aria-label="${E(L(av.label, av.labelEn))}">
+                ${av.svg ? `<svg class="ppl-doodle" viewBox="0 0 40 40" aria-hidden="true">${av.svg}</svg>` : `<span>${E(initials(d.name || '?'))}</span>`}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
         <div class="row sp" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
           <div class="gc-swatches">
             ${AVATAR_COLORS.map(hex => `<button type="button" class="gc-sw ${col === hex ? 'on' : ''}" data-act="ppl_color" data-c="${hex}" style="--sw:${hex}" aria-label="${hex}"></button>`).join('')}
@@ -439,40 +458,10 @@
         </div>
       </form>`;
 
-      const logBody = `<div class="ppl-log-pane">
-        <form data-form="ppl_log_add" class="ppl-log-form">
-          <div class="row" style="gap:6px;flex-wrap:wrap">
-            <select name="type">
-              ${INT_TYPES.map(t => `<option value="${t.id}">${t.icon} ${E(L(t.vi, t.en))}</option>`).join('')}
-            </select>
-            <input type="date" name="date" value="${U.today()}" required>
-            <input class="grow" name="note" placeholder="${E(L('Ghi chú nhanh (vd: Đi cafe Q1, tặng sách…)', 'Quick note…'))}" style="min-width:140px">
-            <button class="btn p s">+ ${E(L('Ghi lại', 'Log'))}</button>
-          </div>
-        </form>
-
-        <div class="ppl-timeline">
-          ${logs.length ? logs.map(it => {
-            const tm = intMeta(it.type);
-            return `<div class="ppl-tl-row">
-              <div class="ppl-tl-ico">${tm.icon}</div>
-              <div class="ppl-tl-body">
-                <div class="row sp" style="gap:6px">
-                  <b>${E(L(tm.vi, tm.en))}</b>
-                  <span class="sub num">${E(it.date ? `${it.date.slice(8)}/${it.date.slice(5, 7)}/${it.date.slice(0, 4)}` : '')}</span>
-                </div>
-                ${it.note ? `<div class="ppl-tl-note">${E(it.note)}</div>` : ''}
-              </div>
-              <button type="button" class="btn s icon-btn danger" data-act="ppl_log_del" data-pid="${E(m.id)}" data-lid="${E(it.id)}" aria-label="${E(L('Xóa', 'Delete'))}">✕</button>
-            </div>`;
-          }).join('') : `<div class="ppl-tl-empty sub">${E(L('Chưa có lịch sử gặp gỡ. Hãy ghi lại lần gần nhất bạn kết nối nhé!', 'No interactions yet. Log your latest catch-up!'))}</div>`}
-        </div>
-      </div>`;
-
       return `<div class="gc-backdrop" data-act="ppl_modal_bg">
         <div class="card gc-modal ppl-modal">
           ${header}
-          ${m.tab === 'log' && isEdit ? logBody : infoBody}
+          ${infoBody}
         </div>
       </div>`;
     },
@@ -510,25 +499,25 @@
 
     _openNew() {
       mod.modal = {
-        mode: 'new', id: '', tab: 'info',
+        mode: 'new', id: '',
         draft: {
           name: '', group: 'friend', relation: '', birthday: '', phone: '', email: '',
           social: '', location: '', likes: '', gifts: '', notes: '',
-          targetDays: 30, pinned: false, color: '#2563eb', lastContact: U.today()
+          targetDays: 30, pinned: false, color: '#2563eb', avatar: '', lastContact: U.today()
         }
       };
       A.render();
     },
 
-    _openEdit(id, tab) {
+    _openEdit(id) {
       const p = ensurePeople().find(x => x.id === id);
       if (!p) return;
       mod.modal = {
-        mode: 'edit', id: p.id, tab: tab || 'info',
+        mode: 'edit', id: p.id,
         draft: Object.assign({
           name: '', group: 'friend', relation: '', birthday: '', phone: '', email: '',
           social: '', location: '', likes: '', gifts: '', notes: '',
-          targetDays: 30, pinned: false, color: gMeta(p.group).color, lastContact: ''
+          targetDays: 30, pinned: false, color: gMeta(p.group).color, avatar: '', lastContact: ''
         }, p)
       };
       A.render();
@@ -539,10 +528,9 @@
       ppl_reset_filter: () => { mod.filter = 'all'; mod.search = ''; },
       ppl_sort: el => { mod.sort = el.value; },
       ppl_new: () => { mod._openNew(); return false; },
-      ppl_edit: el => { mod._openEdit(el.dataset.id, 'info'); return false; },
+      ppl_edit: el => { mod._openEdit(el.dataset.id); return false; },
       ppl_modal_close: () => { mod.modal = null; },
       ppl_modal_bg: (el, e) => { if (e && e.target === el) mod.modal = null; else return false; },
-      ppl_mtab: el => { if (mod.modal) mod.modal.tab = el.dataset.v; return 'render'; },
       ppl_draft: el => {
         if (!mod.modal) return false;
         mod.modal.draft[el.dataset.k] = el.value;
@@ -560,6 +548,7 @@
         return false;
       },
       ppl_color: el => { if (mod.modal) mod.modal.draft.color = el.dataset.c; },
+      ppl_avatar: el => { if (mod.modal) mod.modal.draft.avatar = el.dataset.v; },
       ppl_pin: el => {
         const p = ensurePeople().find(x => x.id === el.dataset.id);
         if (!p) return false;
@@ -570,18 +559,10 @@
         const p = ensurePeople().find(x => x.id === el.dataset.id);
         if (!p) return false;
         const prev = p.lastContact;
-        const today = U.today();
-        p.lastContact = today;
-        p.interactions = Array.isArray(p.interactions) ? p.interactions : [];
-        const logId = 'i_' + U.uid();
-        p.interactions.push({ id: logId, date: today, type: 'msg', note: L('Cập nhật liên hệ nhanh', 'Quick check-in') });
+        p.lastContact = U.today();
         A.toast(L(`Đã ghi nhận liên hệ với ${p.name}`, `Checked in with ${p.name}`), {
           label: L('Hoàn tác', 'Undo'),
-          run: () => {
-            p.lastContact = prev;
-            p.interactions = (p.interactions || []).filter(x => x.id !== logId);
-            A.save(); A.render();
-          }
+          run: () => { p.lastContact = prev; A.save(); A.render(); }
         });
       },
       ppl_save: d => {
@@ -612,14 +593,15 @@
           notes: (d.notes != null ? d.notes : dr.notes || '').trim(),
           targetDays: Number(d.targetDays != null ? d.targetDays : dr.targetDays) || 0,
           pinned: !!dr.pinned,
-          color: dr.color || gMeta(dr.group || 'friend').color
+          color: dr.color || gMeta(dr.group || 'friend').color,
+          avatar: dr.avatar || ''
         };
         const list = ensurePeople();
         if (mod.modal.mode === 'edit' && mod.modal.id) {
           const target = list.find(x => x.id === mod.modal.id);
           if (target) Object.assign(target, rec);
         } else {
-          list.push(Object.assign({ id: 'p_' + U.uid(), interactions: [], lastContact: '' }, rec));
+          list.push(Object.assign({ id: 'p_' + U.uid(), lastContact: '' }, rec));
         }
         mod.modal = null;
         A.toast(L('Đã lưu liên hệ', 'Contact saved'));
@@ -634,24 +616,6 @@
           label: L('Hoàn tác', 'Undo'),
           run: () => { list.splice(idx, 0, removed); A.save(); A.render(); }
         });
-      },
-      ppl_log_add: d => {
-        if (!mod.modal || !mod.modal.id) return false;
-        const p = ensurePeople().find(x => x.id === mod.modal.id);
-        if (!p) return false;
-        const date = d.date || U.today();
-        p.interactions = Array.isArray(p.interactions) ? p.interactions : [];
-        p.interactions.push({ id: 'i_' + U.uid(), date, type: d.type || 'meet', note: (d.note || '').trim() });
-        if (!p.lastContact || date > p.lastContact) {
-          p.lastContact = date;
-          mod.modal.draft.lastContact = date;
-        }
-        A.toast(L('Đã thêm vào nhật ký gặp gỡ', 'Interaction logged'));
-      },
-      ppl_log_del: el => {
-        const p = ensurePeople().find(x => x.id === el.dataset.pid);
-        if (!p || !Array.isArray(p.interactions)) return false;
-        p.interactions = p.interactions.filter(x => x.id !== el.dataset.lid);
       }
     }
   };
