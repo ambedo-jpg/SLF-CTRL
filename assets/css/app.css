@@ -3225,18 +3225,18 @@ html.dark .ppl-tag.gift, :root[data-theme="dark"] .ppl-tag.gift, :root[data-them
 .ppl-mgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
 .ppl-bday-picker { display: grid; grid-template-columns: 72px 84px minmax(0, 1fr); gap: 6px; }
 .ppl-bday-picker select, .ppl-bday-picker input { width: 100%; min-width: 0; padding: 0 8px; }
-.ppl-doodle { width: 100%; height: 100%; display: block; padding: 4px; color: #fff; }
-.ppl-spot-av .ppl-doodle { padding: 2px; }
+.ppl-doodle { width: 100%; height: 100%; display: block; border-radius: inherit; }
+.ppl-spot-av .ppl-doodle { padding: 0; }
 .ppl-av-grid {
   display: flex; flex-wrap: wrap; gap: 7px; margin-top: 2px;
 }
 .ppl-av-opt {
-  width: 38px; height: 38px; border-radius: 12px; padding: 0;
+  width: 38px; height: 38px; border-radius: 50%; padding: 0; overflow: hidden;
   border: 2px solid transparent; cursor: pointer;
   background: var(--p-c, #2563eb); color: #fff;
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 12.5px; font-weight: 800;
-  opacity: 0.72; transition: transform 0.12s, opacity 0.12s, border-color 0.12s, box-shadow 0.12s;
+  opacity: 0.78; transition: transform 0.12s, opacity 0.12s, border-color 0.12s, box-shadow 0.12s;
 }
 .ppl-av-opt:hover { opacity: 1; transform: translateY(-1px); }
 .ppl-av-opt.on {
