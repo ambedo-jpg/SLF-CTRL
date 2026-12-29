@@ -11,6 +11,9 @@
     'Full body': ['Squat', 'Bench press', 'Barbell row', 'Overhead press', 'Plank'],
     'Cardio': ['Running 30m', 'Cycling', 'Jump rope']
   };
+  const CARDIO_PRESETS = () => A.lang() === 'en'
+    ? ['Running', 'Incline walk', 'Cycling', 'Jump rope', 'Rowing', 'Stairmaster']
+    : ['Chạy bộ', 'Đi bộ dốc', 'Đạp xe', 'Nhảy dây', 'Rowing', 'Stairmaster'];
   const DOW_KEYS = ['1', '2', '3', '4', '5', '6', '0'];
 
   const TYPE_COLORS = {
@@ -50,6 +53,97 @@
   const e1rm = s => s.w * (1 + s.r / 30);
 
   const normName = s => String(s || '').trim().toLowerCase();
+  function moveItem(arr, from, to) {
+    if (!Array.isArray(arr) || from === to || from < 0 || to < 0 || from >= arr.length || to >= arr.length) return false;
+    const [item] = arr.splice(from, 1);
+    arr.splice(to, 0, item);
+    return true;
+  }
+  function bindSortable(containerId, itemSelector, onMove) {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    const items = box.querySelectorAll(itemSelector);
+    if (items.length < 2) return;
+    let dragIdx = -1;
+    let overIdx = -1;
+    let placeAfter = false;
+
+    const clearMarks = () => {
+      box.querySelectorAll(itemSelector).forEach(el => el.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom'));
+    };
+    const markOver = (el, idx, clientY) => {
+      if (dragIdx === -1 || idx === dragIdx) {
+        box.querySelectorAll(itemSelector).forEach(x => x.classList.remove('drag-over-top', 'drag-over-bottom'));
+        overIdx = -1;
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      placeAfter = clientY > r.top + r.height / 2;
+      overIdx = idx;
+      box.querySelectorAll(itemSelector).forEach(x => x.classList.remove('drag-over-top', 'drag-over-bottom'));
+      el.classList.add(placeAfter ? 'drag-over-bottom' : 'drag-over-top');
+    };
+    const commit = () => {
+      if (dragIdx === -1 || overIdx === -1) { dragIdx = -1; overIdx = -1; clearMarks(); return; }
+      const insertIdx = placeAfter ? overIdx + 1 : overIdx;
+      const toIdx = insertIdx > dragIdx ? insertIdx - 1 : insertIdx;
+      const from = dragIdx;
+      dragIdx = -1;
+      overIdx = -1;
+      clearMarks();
+      if (toIdx !== from && onMove(from, toIdx)) { A.save(); A.render(); }
+    };
+
+    items.forEach(item => {
+      const handle = item.querySelector('.gym-drag-handle');
+      if (handle) {
+        handle.addEventListener('mousedown', () => { item.draggable = true; });
+        handle.addEventListener('mouseup', () => { item.draggable = false; });
+        handle.addEventListener('touchstart', () => {
+          dragIdx = Number(item.dataset.sidx);
+          overIdx = -1;
+          item.classList.add('dragging');
+        }, { passive: true });
+        handle.addEventListener('touchmove', e => {
+          if (dragIdx === -1 || !e.touches.length) return;
+          e.preventDefault();
+          const t = e.touches[0];
+          const hit = document.elementFromPoint(t.clientX, t.clientY);
+          const target = hit && hit.closest(itemSelector);
+          if (target && box.contains(target)) {
+            markOver(target, Number(target.dataset.sidx), t.clientY);
+          }
+        }, { passive: false });
+        handle.addEventListener('touchend', commit);
+        handle.addEventListener('touchcancel', () => { dragIdx = -1; overIdx = -1; clearMarks(); });
+      }
+      item.addEventListener('dragstart', e => {
+        if (!item.draggable) { e.preventDefault(); return; }
+        dragIdx = Number(item.dataset.sidx);
+        overIdx = -1;
+        item.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', String(dragIdx)); } catch (_) {}
+      });
+      item.addEventListener('dragend', () => {
+        item.draggable = false;
+        dragIdx = -1;
+        overIdx = -1;
+        clearMarks();
+      });
+      item.addEventListener('dragover', e => {
+        if (dragIdx === -1) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        markOver(item, Number(item.dataset.sidx), e.clientY);
+      });
+      item.addEventListener('drop', e => {
+        if (dragIdx === -1) return;
+        e.preventDefault();
+        commit();
+      });
+    });
+  }
   function parseBulkNames(raw) {
     const seen = new Set();
     const out = [];
@@ -220,6 +314,7 @@
         </div>`;
       }).join('');
 
+      const exLen = (log.exercises || []).length;
       const exHtml = (log.exercises || []).map((e, i) => {
         const sets = e.sets || [];
         const exVol = sets.reduce((a, x) => a + x.w * x.r, 0);
@@ -250,9 +345,10 @@
           </div>`;
         }).join('');
         return `
-        <div class="gym-ex">
+        <div class="gym-ex" data-sidx="${i}">
           <div class="gym-ex-head">
             <div class="gym-ex-title">
+              ${exLen > 1 ? `<span class="drag-handle gym-drag-handle" title="${E(L('Kéo để đổi vị trí', 'Drag to reorder'))}" aria-hidden="true">⋮⋮</span>` : ''}
               <span class="gym-ex-num num">${i + 1}</span>
               <div class="gym-ex-meta">
                 <div class="row" style="gap:6px">
@@ -266,7 +362,13 @@
                 </div>` : ''}
               </div>
             </div>
-            <button class="btn s icon-btn gym-ex-del" data-act="exdel" data-i="${i}" title="${E(T('del'))}" aria-label="${E(T('del'))} ${E(e.name)}">✕</button>
+            <div class="gym-ex-acts">
+              ${exLen > 1 ? `
+                <button type="button" class="btn s icon-btn gym-move-btn" data-act="exup" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="${E(L('Lên', 'Move up'))}" aria-label="${E(L('Đưa lên', 'Move up'))} ${E(e.name)}">↑</button>
+                <button type="button" class="btn s icon-btn gym-move-btn" data-act="exdown" data-i="${i}" ${i === exLen - 1 ? 'disabled' : ''} title="${E(L('Xuống', 'Move down'))}" aria-label="${E(L('Đưa xuống', 'Move down'))} ${E(e.name)}">↓</button>
+              ` : ''}
+              <button class="btn s icon-btn gym-ex-del" data-act="exdel" data-i="${i}" title="${E(T('del'))}" aria-label="${E(T('del'))} ${E(e.name)}">✕</button>
+            </div>
           </div>
           ${setRows ? `<div class="gym-set-table">${setRows}</div>` : ''}
           <form data-form="addset" class="gym-set-composer">
@@ -430,11 +532,17 @@
                   <button class="btn s danger" data-act="deltype" data-t="${E(curEdit)}">${E(T('del'))}</button>
                 </div>
               </div>
-              <div class="gym-tpl-list">
+              ${curTpl.length > 1 ? `<div class="sub gym-drag-hint">${E(L('Kéo biểu tượng ⋮⋮ để đổi thứ tự bài tập mẫu.', 'Drag ⋮⋮ to reorder template exercises.'))}</div>` : ''}
+              <div class="gym-tpl-list" id="gym-tpl-list" data-type="${E(curEdit)}">
                 ${curTpl.map((ex, idx) => `
-                  <div class="gym-tpl-item">
+                  <div class="gym-tpl-item" data-sidx="${idx}">
+                    ${curTpl.length > 1 ? `<span class="drag-handle gym-drag-handle" title="${E(L('Kéo để đổi vị trí', 'Drag to reorder'))}" aria-hidden="true">⋮⋮</span>` : ''}
                     <span class="gym-ex-num sm num">${idx + 1}</span>
                     <span class="grow">${E(ex)}</span>
+                    ${curTpl.length > 1 ? `
+                      <button type="button" class="btn s icon-btn gym-move-btn" data-act="tplup" data-t="${E(curEdit)}" data-i="${idx}" ${idx === 0 ? 'disabled' : ''} title="${E(L('Lên', 'Move up'))}" aria-label="${E(L('Đưa lên', 'Move up'))} ${E(ex)}">↑</button>
+                      <button type="button" class="btn s icon-btn gym-move-btn" data-act="tpldown" data-t="${E(curEdit)}" data-i="${idx}" ${idx === curTpl.length - 1 ? 'disabled' : ''} title="${E(L('Xuống', 'Move down'))}" aria-label="${E(L('Đưa xuống', 'Move down'))} ${E(ex)}">↓</button>
+                    ` : ''}
                     <button class="btn s icon-btn gym-ex-del" data-act="deltplex" data-t="${E(curEdit)}" data-i="${idx}">✕</button>
                   </div>`).join('') || `<div class="gym-empty-inline">${E(T('gym_no_ex'))}</div>`}
               </div>
@@ -482,6 +590,19 @@
         const curVol = vol(log);
         const curSets = totalSets(log);
         const curExCount = (log.exercises || []).length;
+        const cardioList = log.cardio || [];
+        const cardioMin = cardioList.reduce((a, c) => a + (Number(c.min) || 0), 0);
+        const cardioDist = Math.round(cardioList.reduce((a, c) => a + (Number(c.dist) || 0), 0) * 100) / 100;
+        const cardioCal = cardioList.reduce((a, c) => a + (Number(c.cal) || 0), 0);
+        const allCardioNames = [...new Set([
+          ...CARDIO_PRESETS(),
+          ...Object.values(g.logs || {}).flatMap(l => (l.cardio || []).map(c => c.name))
+        ])];
+        const cardioSummary = [
+          cardioMin ? `${cardioMin} ${L('phút', 'min')}` : '',
+          cardioDist ? `${cardioDist} km` : '',
+          cardioCal ? `${Math.round(cardioCal)} kcal` : ''
+        ].filter(Boolean).join(' · ');
         const curTypeColor = typeColor(log.type);
         const restActive = mod.restLeft > 0;
 
@@ -548,7 +669,7 @@
                 <span class="gym-type-pill" style="--tc:${curTypeColor}">${E(log.type)}</span>
               </div>
               <div class="sub num" style="margin-top:3px">
-                ${curExCount} ${E(L('bài', 'exercises'))} · ${curSets} set${curVol ? ` · ${curVol.toLocaleString('vi-VN')} kg` : ''}
+                ${curExCount} ${E(L('bài', 'exercises'))} · ${curSets} set${curVol ? ` · ${curVol.toLocaleString('vi-VN')} kg` : ''}${cardioMin ? ` · ${cardioMin}${L('p cardio', 'm cardio')}` : ''}
               </div>
             </div>
             <button class="btn ${log.done ? 'gym-done-btn' : 'p'}" data-act="toggle">${E(log.done ? T('gym_done_btn') : T('gym_mark_done'))}</button>
@@ -569,7 +690,8 @@
             </div>
           </div>
 
-          <div class="gym-ex-list">
+          ${exLen > 1 ? `<div class="sub gym-drag-hint">${E(L('Kéo biểu tượng ⋮⋮ (hoặc bấm ↑ ↓) để sắp xếp thứ tự bài tập.', 'Drag ⋮⋮ (or use ↑ ↓) to reorder exercises.'))}</div>` : ''}
+          <div class="gym-ex-list" id="gym-ex-list">
             ${exHtml || `<div class="gym-empty-inline">${E(T('gym_no_ex'))}</div>`}
           </div>
 
@@ -580,6 +702,49 @@
               <button type="button" class="btn ${mod.bulkOpen ? 'on' : ''}" data-act="togglebulk">＋ ${E(L('Thêm nhiều bài', 'Bulk add'))}</button>
             </form>
             ${bulkDrawer}
+          </div>
+
+          <div class="gym-cardio-box">
+            <datalist id="cardiolist">${allCardioNames.map(x => `<option value="${E(x)}">`).join('')}</datalist>
+            <div class="row sp" style="margin-bottom:8px">
+              <div class="row" style="gap:7px">
+                <b class="gym-cardio-title">🏃 Cardio</b>
+                ${cardioList.length ? `<span class="gym-cardio-sum num">${E(cardioSummary)}</span>` : ''}
+              </div>
+              <span class="sub num">${cardioList.length ? `${cardioList.length} ${E(L('bài', 'item(s)'))}` : E(L('Tùy chọn', 'Optional'))}</span>
+            </div>
+            ${cardioList.length ? `
+              <div class="gym-cardio-list">
+                ${cardioList.map((c, ci) => `
+                  <div class="gym-cardio-row">
+                    <b class="grow">${E(c.name)}</b>
+                    <div class="gym-cardio-meta num">
+                      <span class="gym-cardio-pill">${Number(c.min) || 0} ${E(L('phút', 'min'))}</span>
+                      ${Number(c.dist) > 0 ? `<span class="sub">${Number(c.dist)} km</span>` : ''}
+                      ${Number(c.cal) > 0 ? `<span class="sub">${Math.round(Number(c.cal))} kcal</span>` : ''}
+                    </div>
+                    <button type="button" class="btn s icon-btn gym-ex-del" data-act="cardiodel" data-i="${ci}" title="${E(T('del'))}" aria-label="${E(T('del'))} ${E(c.name)}">✕</button>
+                  </div>`).join('')}
+              </div>` : ''}
+            <div class="gym-cardio-presets">
+              ${CARDIO_PRESETS().map(n => `<button type="button" class="gym-mini-btn" data-act="cardiopick" data-n="${E(n)}">+ ${E(n)}</button>`).join('')}
+            </div>
+            <form data-form="addcardio" class="gym-cardio-form">
+              <input name="name" id="gym-cardio-name" list="cardiolist" class="grow" placeholder="${E(L('Loại cardio (vd: Chạy bộ)…', 'Cardio type (e.g. Running)…'))}" required>
+              <div class="gym-num-wrap" style="width:94px">
+                <input name="min" id="gym-cardio-min" type="number" min="1" step="1" placeholder="20" required>
+                <span>${E(L('phút', 'min'))}</span>
+              </div>
+              <div class="gym-num-wrap" style="width:86px">
+                <input name="dist" type="number" min="0" step="0.1" placeholder="0">
+                <span>km</span>
+              </div>
+              <div class="gym-num-wrap" style="width:92px">
+                <input name="cal" type="number" min="0" step="10" placeholder="0">
+                <span>kcal</span>
+              </div>
+              <button class="btn p">＋ ${E(T('add'))}</button>
+            </form>
           </div>
 
           <textarea data-chg="note" class="gym-note" placeholder="${E(T('gym_note_ph'))}" rows="2">${E(log.note || '')}</textarea>
@@ -650,6 +815,17 @@
       const tplText = document.getElementById('gym-tpl-bulk-text');
       if (tplText) {
         tplText.oninput = () => { mod.tplBulkText = tplText.value; };
+      }
+      bindSortable('gym-ex-list', '.gym-ex', (from, to) => moveItem(lg().exercises, from, to));
+      const tplBox = document.getElementById('gym-tpl-list');
+      if (tplBox && tplBox.dataset.type) {
+        const type = tplBox.dataset.type;
+        bindSortable('gym-tpl-list', '.gym-tpl-item', (from, to) => {
+          const list = tplFor(type).slice();
+          if (!moveItem(list, from, to)) return false;
+          S().gym.templates[type] = list;
+          return true;
+        });
       }
     },
 
@@ -725,6 +901,18 @@
         list.splice(i, 1);
         S().gym.templates[type] = list;
       },
+      tplup: el => {
+        const type = el.dataset.t, i = Number(el.dataset.i);
+        const list = tplFor(type).slice();
+        if (!moveItem(list, i, i - 1)) return false;
+        S().gym.templates[type] = list;
+      },
+      tpldown: el => {
+        const type = el.dataset.t, i = Number(el.dataset.i);
+        const list = tplFor(type).slice();
+        if (!moveItem(list, i, i + 1)) return false;
+        S().gym.templates[type] = list;
+      },
       toggle: () => { const l = lg(); l.done = !l.done; if (l.done) { A.toast(T('gym_toast_done')); A.celebrate(); } },
       settype: el => { lg().type = el.value; },
       tpl: () => {
@@ -781,6 +969,8 @@
         bulkToast(res);
       },
       exdel: el => { lg().exercises.splice(Number(el.dataset.i), 1); },
+      exup: el => { const i = Number(el.dataset.i); return moveItem(lg().exercises, i, i - 1); },
+      exdown: el => { const i = Number(el.dataset.i); return moveItem(lg().exercises, i, i + 1); },
       stepval: el => {
         const form = el.closest('form');
         if (!form) return false;
@@ -829,6 +1019,29 @@
         if (mod.autoRest) startRest(mod.lastRestSec || 90);
       },
       undoset: el => { lg().exercises[Number(el.dataset.i)].sets.pop(); },
+      cardiopick: el => {
+        const nameInp = document.getElementById('gym-cardio-name');
+        const minInp = document.getElementById('gym-cardio-min');
+        if (nameInp) nameInp.value = el.dataset.n;
+        if (minInp) minInp.focus();
+        return false;
+      },
+      addcardio: d => {
+        const name = String(d.name || '').trim();
+        const min = Number(d.min);
+        const dist = d.dist === '' || d.dist == null ? 0 : Math.max(0, Number(d.dist) || 0);
+        const cal = d.cal === '' || d.cal == null ? 0 : Math.max(0, Number(d.cal) || 0);
+        if (!name || !Number.isFinite(min) || min <= 0) return false;
+        const l = lg();
+        l.cardio = l.cardio || [];
+        l.cardio.push({ name, min, dist, cal });
+        A.toast(L(`Đã thêm cardio: ${name} (${min} phút)`, `Added cardio: ${name} (${min} min)`));
+      },
+      cardiodel: el => {
+        const l = lg();
+        if (!Array.isArray(l.cardio)) return false;
+        l.cardio.splice(Number(el.dataset.i), 1);
+      },
       note: el => { lg().note = el.value; return 'save'; },
       addbody: d => { const g = S().gym; g.body = g.body.filter(b => b.d !== U.today()); g.body.push({ d: U.today(), kg: Number(d.kg) }); },
       rest: el => { mod.lastRestSec = Number(el.dataset.s); startRest(mod.lastRestSec); return false; },
