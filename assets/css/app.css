@@ -3223,6 +3223,8 @@ html.dark .ppl-tag.gift, :root[data-theme="dark"] .ppl-tag.gift, :root[data-them
 .ppl-mtab.on { color: var(--acc); border-bottom-color: var(--acc); font-weight: 700; }
 .ppl-mform { padding: 16px 20px 20px; overflow-y: auto; max-height: 70vh; }
 .ppl-mgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.ppl-bday-picker { display: grid; grid-template-columns: 72px 84px minmax(0, 1fr); gap: 6px; }
+.ppl-bday-picker select, .ppl-bday-picker input { width: 100%; min-width: 0; padding: 0 8px; }
 .ppl-mfoot { padding-top: 12px; border-top: 1px solid var(--line); }
 
 .ppl-log-pane { padding: 16px 20px 20px; overflow-y: auto; max-height: 70vh; display: flex; flex-direction: column; gap: 14px; }

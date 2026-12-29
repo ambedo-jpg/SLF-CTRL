@@ -53,6 +53,25 @@
     return Math.round((today - d) / 86400000);
   }
 
+  function parseBirthdayParts(bday) {
+    const raw = String(bday || '').trim();
+    const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (full) return { y: full[1], m: full[2], d: full[3] };
+    const short = /^(\d{2})-(\d{2})$/.exec(raw);
+    if (short) return { y: '', m: short[1], d: short[2] };
+    return { y: '', m: '', d: '' };
+  }
+
+  function composeBirthday(y, m, d) {
+    const dd = String(d || '').trim(), mm = String(m || '').trim(), yy = String(y || '').trim();
+    if (!dd && !mm && !yy) return '';
+    if (!dd || !mm) return null; // incomplete
+    const md = `${U.pad(Number(mm))}-${U.pad(Number(dd))}`;
+    if (!yy) return md;
+    if (!/^\d{4}$/.test(yy)) return null;
+    return `${yy}-${md}`;
+  }
+
   // Supports YYYY-MM-DD or MM-DD
   function birthdayInfo(bday) {
     const raw = String(bday || '').trim();
@@ -343,14 +362,30 @@
           <label class="field grow">${E(L('Mối quan hệ', 'Relation'))}
             <input name="relation" data-chg="ppl_draft" data-k="relation" value="${E(d.relation || '')}" placeholder="${E(L('Vd: Bạn thân đại học, Sếp…', 'e.g. College friend…'))}">
           </label>
-          <label class="field">${E(L('Sinh nhật (YYYY-MM-DD / MM-DD)', 'Birthday'))}
-            <input name="birthday" data-chg="ppl_draft" data-k="birthday" value="${E(d.birthday || '')}" placeholder="2003-05-14 / 05-14">
-          </label>
+          <div class="field">${E(L('Sinh nhật', 'Birthday'))}
+            ${(() => {
+              const bp = parseBirthdayParts(d.birthday);
+              const curY = Number(U.today().slice(0, 4)) || 2026;
+              return `<div class="ppl-bday-picker">
+                <select name="bdayDay" data-chg="ppl_bday" aria-label="${E(L('Ngày', 'Day'))}">
+                  <option value="">${E(L('Ngày', 'Day'))}</option>
+                  ${Array.from({ length: 31 }, (_, i) => {
+                    const v = U.pad(i + 1);
+                    return `<option value="${v}" ${bp.d === v ? 'selected' : ''}>${i + 1}</option>`;
+                  }).join('')}
+                </select>
+                <select name="bdayMonth" data-chg="ppl_bday" aria-label="${E(L('Tháng', 'Month'))}">
+                  <option value="">${E(L('Tháng', 'Month'))}</option>
+                  ${Array.from({ length: 12 }, (_, i) => {
+                    const v = U.pad(i + 1);
+                    return `<option value="${v}" ${bp.m === v ? 'selected' : ''}>${E(L(`Thg ${i + 1}`, `M${i + 1}`))}</option>`;
+                  }).join('')}
+                </select>
+                <input name="bdayYear" type="number" min="1900" max="${curY}" step="1" data-chg="ppl_bday" value="${E(bp.y)}" placeholder="${E(L('Năm (tùy chọn)', 'Year (opt.)'))}" aria-label="${E(L('Năm sinh', 'Year'))}">
+              </div>`;
+            })()}
+          </div>
         </div>
-
-        <label class="field">${E(L('Lần cuối liên hệ', 'Last contacted'))}
-          <input type="date" name="lastContact" data-chg="ppl_draft" data-k="lastContact" value="${E(d.lastContact || '')}">
-        </label>
 
         <div class="ppl-mgrid">
           <label class="field">${E(L('Số điện thoại', 'Phone'))}
@@ -456,9 +491,18 @@
       if (mod.modal) {
         const form = document.querySelector('.ppl-mform');
         if (form) {
-          ['name', 'relation', 'birthday', 'phone', 'email', 'social', 'location', 'likes', 'gifts', 'notes'].forEach(k => {
+          ['name', 'relation', 'phone', 'email', 'social', 'location', 'likes', 'gifts', 'notes'].forEach(k => {
             const el = form.elements[k];
             if (el) el.oninput = () => { if (mod.modal) mod.modal.draft[k] = el.value; };
+          });
+          const syncBday = () => {
+            if (!mod.modal) return;
+            const c = composeBirthday(form.elements.bdayYear.value, form.elements.bdayMonth.value, form.elements.bdayDay.value);
+            if (c !== null) mod.modal.draft.birthday = c;
+          };
+          ['bdayYear'].forEach(k => {
+            const el = form.elements[k];
+            if (el) el.oninput = syncBday;
           });
         }
       }
@@ -507,6 +551,14 @@
       },
       ppl_draft_num: el => { if (mod.modal) mod.modal.draft[el.dataset.k] = Number(el.value) || 0; return false; },
       ppl_draft_chk: el => { if (mod.modal) mod.modal.draft[el.dataset.k] = el.checked; return false; },
+      ppl_bday: el => {
+        if (!mod.modal) return false;
+        const form = el.closest('form');
+        if (!form) return false;
+        const c = composeBirthday(form.elements.bdayYear.value, form.elements.bdayMonth.value, form.elements.bdayDay.value);
+        if (c !== null) mod.modal.draft.birthday = c;
+        return false;
+      },
       ppl_color: el => { if (mod.modal) mod.modal.draft.color = el.dataset.c; },
       ppl_pin: el => {
         const p = ensurePeople().find(x => x.id === el.dataset.id);
@@ -537,9 +589,13 @@
         const dr = mod.modal.draft;
         const name = (d.name || dr.name || '').trim();
         if (!name) return false;
-        const bday = (d.birthday != null ? d.birthday : dr.birthday || '').trim();
+        const bday = composeBirthday(d.bdayYear, d.bdayMonth, d.bdayDay);
+        if (bday === null) {
+          A.toast(L('Vui lòng chọn đủ Ngày và Tháng sinh (hoặc để trống cả hai)', 'Please select both Day and Month (or leave both empty)'));
+          return false;
+        }
         if (bday && !birthdayInfo(bday)) {
-          A.toast(L('Ngày sinh chưa đúng định dạng (YYYY-MM-DD hoặc MM-DD)', 'Invalid birthday format (YYYY-MM-DD or MM-DD)'));
+          A.toast(L('Ngày sinh chưa hợp lệ', 'Invalid birthday'));
           return false;
         }
         const rec = {
@@ -556,15 +612,14 @@
           notes: (d.notes != null ? d.notes : dr.notes || '').trim(),
           targetDays: Number(d.targetDays != null ? d.targetDays : dr.targetDays) || 0,
           pinned: !!dr.pinned,
-          color: dr.color || gMeta(dr.group || 'friend').color,
-          lastContact: (d.lastContact != null ? d.lastContact : dr.lastContact || '').trim()
+          color: dr.color || gMeta(dr.group || 'friend').color
         };
         const list = ensurePeople();
         if (mod.modal.mode === 'edit' && mod.modal.id) {
           const target = list.find(x => x.id === mod.modal.id);
           if (target) Object.assign(target, rec);
         } else {
-          list.push(Object.assign({ id: 'p_' + U.uid(), interactions: [] }, rec));
+          list.push(Object.assign({ id: 'p_' + U.uid(), interactions: [], lastContact: '' }, rec));
         }
         mod.modal = null;
         A.toast(L('Đã lưu liên hệ', 'Contact saved'));
